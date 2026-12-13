@@ -92,6 +92,18 @@ export interface OpeningBalanceBaseline {
   updatedAt: string;        // ISO timestamp
 }
 
+/**
+ * Per-month financial cycle schedule. Exactly one rule has `from: null` — the
+ * base rule covering every earlier period. Other rules apply from their
+ * financial-period key 'YYYY-MM' (inclusive) until the next rule.
+ */
+export interface CycleRule {
+  from: string | null;    // period key 'YYYY-MM', or null for the base rule
+  startDay: number;       // 1–28
+}
+
+export type CycleSchedule = CycleRule[];
+
 export type FundingSource = 'budget' | 'balance' | 'split';
 
 /** How an expense was paid — undefined means budget (backwards compatible). */
