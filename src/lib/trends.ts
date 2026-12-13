@@ -1,5 +1,5 @@
 import { Category, Expense, Income } from '@/types';
-import { getFinancialMonthRange, todayLocalISO } from '@/utils/financialCycle';
+import { getFinancialMonthRange, todayLocalISO, CycleLike } from '@/utils/financialCycle';
 import { fundingParts, fundingSource, budgetPortionExpenses } from '@/lib/funding';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -56,7 +56,7 @@ export interface SeriesOptions {
   endMonth: string;      // 'MM' — newest period (inclusive)
   endYear: number;
   months: number;        // how many periods back
-  financialCycleStart: number;
+  financialCycleStart: CycleLike;
   selectedCity: string;
   excludedCategoryIds: string[];
   budgetCategoryIds: string[];

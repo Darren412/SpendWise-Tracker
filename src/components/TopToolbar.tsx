@@ -36,7 +36,7 @@ export default function TopToolbar({ onAddExpense, onAddIncome, onExport }: TopT
     selectedCity, setSelectedCity,
     currency, setCurrency,
     setExcludedCategoryIds,
-    financialCycleStart,
+    cycleSchedule,
     syncing,
   } = useBudgetStore();
   const { user } = useAuth();
@@ -56,8 +56,8 @@ export default function TopToolbar({ onAddExpense, onAddIncome, onExport }: TopT
   const months   = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const selectedM = parseInt(selectedMonth);
 
-  const periodRange  = formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart);
-  const currentPeriod = getCurrentFinancialPeriod(financialCycleStart);
+  const periodRange  = formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule);
+  const currentPeriod = getCurrentFinancialPeriod(cycleSchedule);
   const isCurrentPeriod = selectedM === parseInt(currentPeriod.month) && selectedYear === currentPeriod.year;
 
   const prevMonth = () => {

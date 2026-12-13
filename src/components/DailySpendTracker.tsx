@@ -136,7 +136,7 @@ function DayTooltip({ active, payload, categories, currency, avgDaily }: DayTool
 export default function DailySpendTracker() {
   const {
     categories, excludedCategoryIds, setExcludedCategoryIds,
-    selectedMonth, selectedYear, selectedCity, currency, financialCycleStart,
+    selectedMonth, selectedYear, selectedCity, currency, cycleSchedule,
   } = useBudgetStore();
   // Daily spend tracks REGULAR spend — balance-funded outflows aren'tt behaviour
   const expenses = useRegularExpenses();
@@ -165,7 +165,7 @@ export default function DailySpendTracker() {
 
   // Memoised: financial period date list + analytics
   const { dates, effectiveDays } = useMemo(() => {
-    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
     const ds: Date[] = [];
     const cursor = new Date(start);
     cursor.setHours(0, 0, 0, 0);
@@ -178,7 +178,7 @@ export default function DailySpendTracker() {
       ? Math.max(1, Math.ceil((now.getTime() - start.getTime()) / 86400000) + 1)
       : ds.length;
     return { dates: ds, start, endNorm, effectiveDays };
-  }, [selectedMonth, selectedYear, financialCycleStart]);
+  }, [selectedMonth, selectedYear, cycleSchedule]);
 
   // Memoised: per-date bar data (re-runs on filter or period change)
   const dailyData: DayData[] = useMemo(() => dates.map((date, idx) => {

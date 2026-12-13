@@ -15,18 +15,18 @@ export function useBalanceLedger(): YearBalance[] {
   const expenses = useBudgetStore(s => s.expenses);
   const income = useBudgetStore(s => s.income);
   const openingBalance = useBudgetStore(s => s.openingBalance);
-  const financialCycleStart = useBudgetStore(s => s.financialCycleStart);
+  const cycleSchedule = useBudgetStore(s => s.cycleSchedule);
   const selectedYear = useBudgetStore(s => s.selectedYear);
 
   return useMemo(() => {
     if (!openingBalance) return [];
-    const currentYear = getCurrentFinancialPeriod(financialCycleStart).year;
+    const currentYear = getCurrentFinancialPeriod(cycleSchedule).year;
     let latestTxnYear = 0;
     for (const e of expenses) if (e.year > latestTxnYear) latestTxnYear = e.year;
     for (const i of income) if (i.year > latestTxnYear) latestTxnYear = i.year;
     const throughYear = Math.max(selectedYear, currentYear, latestTxnYear, openingBalance.startYear);
     return buildBalanceLedger(expenses, income, openingBalance, {
-      financialCycleStart, throughYear, today: todayLocalISO(),
+      financialCycleStart: cycleSchedule, throughYear, today: todayLocalISO(),
     });
-  }, [expenses, income, openingBalance, financialCycleStart, selectedYear]);
+  }, [expenses, income, openingBalance, cycleSchedule, selectedYear]);
 }

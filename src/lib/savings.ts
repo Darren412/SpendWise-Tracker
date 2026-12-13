@@ -1,5 +1,5 @@
 import { Category, Expense, RecurringRule } from '@/types';
-import { getFinancialMonthRange } from '@/utils/financialCycle';
+import { getFinancialMonthRange, CycleLike } from '@/utils/financialCycle';
 import { formatCurrency } from '@/utils/currency';
 import { getSpendClass, SpendClass } from './spendClass';
 import { budgetPortionExpenses, fundingParts } from './funding';
@@ -12,7 +12,7 @@ export interface SavingsInput {
   categories: Category[];
   recurring: RecurringRule[];
   categoryBudgets: Record<string, number>;
-  financialCycleStart: number;
+  financialCycleStart: CycleLike;
   selectedMonth: string;       // 'MM' financial period label
   selectedYear: number;
   selectedCity: string;
@@ -134,7 +134,7 @@ function normDesc(s: string): string {
 }
 
 /** consecutive financial periods ending at (month, year), newest-first param → returns oldest→newest */
-function enumeratePeriods(month: string, year: number, count: number, cycleStart: number, today: string): PeriodMeta[] {
+function enumeratePeriods(month: string, year: number, count: number, cycleStart: CycleLike, today: string): PeriodMeta[] {
   let m = parseInt(month, 10);
   let y = year;
   const out: PeriodMeta[] = [];

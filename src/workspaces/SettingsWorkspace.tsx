@@ -5,7 +5,7 @@ import { useBudgetStore } from '@/store/budgetStore';
 import { useAuth } from '@/components/AuthProvider';
 import { useTheme } from '@/hooks/useTheme';
 import { currencies, formatCurrency } from '@/utils/currency';
-import { formatFinancialPeriodRange, ordinalSuffix } from '@/utils/financialCycle';
+import { formatFinancialPeriodRange, ordinalSuffix, periodKey, startDayFor } from '@/utils/financialCycle';
 import CategoryFilterBar from '@/components/CategoryFilterBar';
 import CategoryOrderList from '@/components/CategoryOrderList';
 import FinancialCycleSettings from '@/components/FinancialCycleSettings';
@@ -22,7 +22,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }
 export default function SettingsWorkspace() {
   const {
     currency, setCurrency,
-    financialCycleStart,
+    cycleSchedule,
     selectedMonth, selectedYear,
     selectedCity, setSelectedCity,
     setExcludedCategoryIds,
@@ -34,7 +34,8 @@ export default function SettingsWorkspace() {
   const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 
   const isDarren   = user?.email === 'darren412@gmail.com';
-  const periodRange = formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart);
+  const periodRange = formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule);
+  const selectedDay = startDayFor(cycleSchedule, periodKey(selectedMonth, selectedYear));
 
   const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -299,7 +300,7 @@ export default function SettingsWorkspace() {
             Financial Cycle
           </div>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-400)', marginBottom: 4 }}>
-            Cycle starts on the {financialCycleStart}{ordinalSuffix(financialCycleStart)} of each month
+            This period starts on the {selectedDay}{ordinalSuffix(selectedDay)} of the month
           </p>
           <p style={{ fontSize: '0.72rem', color: 'var(--text-300)', marginBottom: 14 }}>Current period: {periodRange}</p>
           <FinancialCycleSettings />

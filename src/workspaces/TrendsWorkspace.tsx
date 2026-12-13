@@ -88,7 +88,7 @@ export default function TrendsWorkspace() {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity,
     excludedCategoryIds, budgetCategoryIds, getMonthlyBudget,
-    financialCycleStart, currency,
+    cycleSchedule, currency,
   } = useBudgetStore();
 
   const today = todayLocalISO();
@@ -100,9 +100,9 @@ export default function TrendsWorkspace() {
 
   // ── Series for the selected period ────────────────────────────────────────
   const seriesOpts = useMemo(() => ({
-    financialCycleStart, selectedCity, excludedCategoryIds,
+    financialCycleStart: cycleSchedule, selectedCity, excludedCategoryIds,
     budgetCategoryIds, getBudget: getMonthlyBudget, today,
-  }), [financialCycleStart, selectedCity, excludedCategoryIds, budgetCategoryIds, getMonthlyBudget, today]);
+  }), [cycleSchedule, selectedCity, excludedCategoryIds, budgetCategoryIds, getMonthlyBudget, today]);
 
   const series = useMemo(() =>
     withMoM(buildMonthlySeries(expenses, income, {

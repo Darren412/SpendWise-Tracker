@@ -24,7 +24,7 @@ const STATUS_UI = {
 export default function TargetsPanel() {
   const {
     spendingTargets, categories, currency,
-    selectedMonth, selectedYear, financialCycleStart, alertThresholds,
+    selectedMonth, selectedYear, cycleSchedule, alertThresholds,
     removeSpendingTarget, categoryBudgets,
   } = useBudgetStore();
   // Target progress measures REGULAR spend — a balance-funded expense must
@@ -44,7 +44,7 @@ export default function TargetsPanel() {
     let m = parseInt(selectedMonth, 10), y = selectedYear;
     for (let i = 0; i < 13; i++) {
       const mm = String(m).padStart(2, '0');
-      const { start, end } = getFinancialMonthRange(mm, y, financialCycleStart);
+      const { start, end } = getFinancialMonthRange(mm, y, cycleSchedule);
       const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       periods.unshift({
         key: `${y}-${mm}`, label: `${MONTH_NAMES[m - 1]} '${String(y).slice(2)}`,
@@ -69,7 +69,7 @@ export default function TargetsPanel() {
       const prog = targetProgress(target, periodSpend(sel.m, sel.y, catId), elapsedFraction, history, alertThresholds.warning);
       return { catId, cat, target, prog };
     });
-  }, [spendingTargets, expenses, categories, selectedMonth, selectedYear, financialCycleStart, alertThresholds.warning, today]);
+  }, [spendingTargets, expenses, categories, selectedMonth, selectedYear, cycleSchedule, alertThresholds.warning, today]);
 
   if (rows.length === 0) return null;
 

@@ -39,16 +39,16 @@ export default function AnalyticsWorkspace() {
     selectedCity,
     excludedCategoryIds,
     currency,
-    financialCycleStart,
+    cycleSchedule,
   } = useBudgetStore();
 
   // Analytics measures spending behaviour — regular (budget) portions only.
   const allExpenses = useRegularExpenses();
 
   const sym = currencySymbol(currency);
-  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
   const prev = prevPeriod(selectedMonth, selectedYear);
-  const { start: prevStart, end: prevEnd } = getFinancialMonthRange(prev.month, prev.year, financialCycleStart);
+  const { start: prevStart, end: prevEnd } = getFinancialMonthRange(prev.month, prev.year, cycleSchedule);
 
   // ── Filtered expenses (current period) ─────────────────────────────────
 
