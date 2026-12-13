@@ -158,7 +158,7 @@ function WeekCategoryBreakdown({ expenses, categories, currency }: {
 export default function WeeklySpendTracker() {
   const {
     categories, excludedCategoryIds,
-    selectedMonth, selectedYear, selectedCity, currency, financialCycleStart,
+    selectedMonth, selectedYear, selectedCity, currency, cycleSchedule,
   } = useBudgetStore();
   // Weekly spend tracks REGULAR spend — balance-funded outflows aren't't behaviour
   const expenses = useRegularExpenses();
@@ -184,7 +184,7 @@ export default function WeeklySpendTracker() {
 
   // Build week boundaries from the financial period
   const weeklyData: WeekData[] = useMemo(() => {
-    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
     const startNorm = new Date(start);
     startNorm.setHours(0, 0, 0, 0);
     const endNorm = new Date(end);
@@ -239,7 +239,7 @@ export default function WeeklySpendTracker() {
     }
 
     return weeks;
-  }, [selectedMonth, selectedYear, financialCycleStart, filteredExpenses]);
+  }, [selectedMonth, selectedYear, cycleSchedule, filteredExpenses]);
 
   const totalSpent = useMemo(() => weeklyData.reduce((s, w) => s + w.total, 0), [weeklyData]);
   const avgWeekly = totalSpent / 4;

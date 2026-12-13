@@ -7,7 +7,7 @@
  */
 
 import { Expense, Income, Category } from '@/types';
-import { getFinancialMonthRange } from './financialCycle';
+import { getFinancialMonthRange, CycleLike } from './financialCycle';
 import { fundingParts } from '@/lib/funding';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ export function buildMonthHistory(
   income: Income[],
   selectedMonth: string,
   selectedYear: number,
-  financialCycleStart: number,
+  financialCycleStart: CycleLike,
   periodsBack: number = 6,
 ): MonthSummary[] {
   return Array.from({ length: periodsBack }, (_, i) => {
@@ -192,7 +192,7 @@ export function buildCategoryTrends(
   selectedMonth: string,
   selectedYear: number,
   selectedCity: string,
-  financialCycleStart: number,
+  financialCycleStart: CycleLike,
   excludedCategoryIds: string[],
 ): CategoryTrend[] {
   const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
@@ -953,7 +953,7 @@ export function buildYearSummary(
   expenses: Expense[],
   income: Income[],
   year: number,
-  financialCycleStart: number,
+  financialCycleStart: CycleLike,
 ): YearSummary {
   const months: MonthSummary[] = Array.from({ length: 12 }, (_, i) => {
     const m = (i + 1).toString().padStart(2, '0');
@@ -1038,7 +1038,7 @@ export function buildYearlyCategoryBreakdown(
   categories: Category[],
   year: number,
   selectedCity: string,
-  financialCycleStart: number,
+  financialCycleStart: CycleLike,
   excludedCategoryIds: string[],
   prevYear: number,
 ): CategoryTrend[] {

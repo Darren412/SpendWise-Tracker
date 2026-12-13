@@ -1,9 +1,9 @@
 'use client';
 
 import { create } from 'zustand';
-import { Expense, Income, Category, RecurringRule, RecurrenceFrequency, SavingsGoal, BudgetAlertThresholds, SpendingTarget, OpeningBalanceBaseline } from '@/types';
+import { Expense, Income, Category, RecurringRule, RecurrenceFrequency, SavingsGoal, BudgetAlertThresholds, SpendingTarget, OpeningBalanceBaseline, CycleSchedule } from '@/types';
 import { supabase } from '@/lib/supabase';
-import { getFinancialPeriod, getCurrentFinancialPeriod, todayLocalISO } from '@/utils/financialCycle';
+import { getFinancialPeriod, getCurrentFinancialPeriod, todayLocalISO, periodKey, startDayFor, normalizeSchedule, scheduleFromLegacy, simplifySchedule, setCycleFrom, setCycleForMonthOnly, setCycleForAll, removeCycleRule, CycleLike } from '@/utils/financialCycle';
 import { formatCurrency } from '@/utils/currency';
 import { generateDue, resumeRule, mergeRecurringRules } from '@/lib/recurring';
 import { moveById } from '@/lib/categoryOrder';
@@ -105,8 +105,14 @@ interface BudgetStore {
   getMonthlyTotal: (month: string, year: number) => number;
   getMonthlyIncome: (month: string, year: number) => number;
   getCategoryTotal: (category: string, month: string, year: number) => number;
-  financialCycleStart: number;
-  setFinancialCycleStart: (day: number) => void;
+  financialCycleStart: number;   // derived: startDay for the CURRENT period
+  cycleSchedule: CycleSchedule;
+  setFinancialCycleStart: (day: number) => void;   // legacy quick action → changeCycleFrom(current period, day)
+  setCycleSchedule: (next: CycleSchedule) => { moved: number };
+  changeCycleFrom: (key: string, day: number) => { moved: number };
+  changeCycleForMonth: (key: string, day: number) => { moved: number };
+  changeCycleForAll: (day: number) => { moved: number };
+  removeCycleRule: (key: string) => { moved: number };
   migrateToFinancialCycle: () => void;
   loadFromLocalStorage: () => void;
   // Budget tracker — per-month budgets keyed by "MM-YYYY"
@@ -206,7 +212,8 @@ export function generateId(prefix = ''): string {
 
 interface UserSettings {
   currency: string;
-  financialCycleStart: number;
+  financialCycleStart: number;   // kept for older clients; schedule wins when present
+  cycleSchedule?: CycleSchedule;
   monthlyBudgets: Record<string, number>;
   budgetCategoryIds: string[];
   excludedCategoryIds: string[];
@@ -248,6 +255,7 @@ function backupToLocalStorage(data: RemoteData) {
     if (data.settings) {
       localStorage.setItem('spendwise_currency', data.settings.currency);
       localStorage.setItem('spendwise_cycle_start', String(data.settings.financialCycleStart));
+      if (data.settings.cycleSchedule) localStorage.setItem('spendwise_cycle_schedule', JSON.stringify(data.settings.cycleSchedule));
       localStorage.setItem('spendwise_monthly_budgets', JSON.stringify(data.settings.monthlyBudgets));
       localStorage.setItem('spendwise_budget_categories', JSON.stringify(data.settings.budgetCategoryIds));
     }
@@ -301,28 +309,28 @@ function isDirty(userId: string): boolean {
 function applyCycle(
   expenses: Expense[],
   income: Income[],
-  startDay: number,
-): { expenses: Expense[]; income: Income[]; changed: boolean } {
-  let changed = false;
+  cycle: CycleLike,
+): { expenses: Expense[]; income: Income[]; changed: boolean; moved: number } {
+  let moved = 0;
   const newExpenses = expenses.map((e) => {
     if (!e.date) return e;
-    const period = getFinancialPeriod(e.date, startDay);
+    const period = getFinancialPeriod(e.date, cycle);
     if (period.month !== e.month || period.year !== e.year) {
-      changed = true;
+      moved++;
       return { ...e, ...period };
     }
     return e;
   });
   const newIncome = income.map((i) => {
     if (!i.date) return i;
-    const period = getFinancialPeriod(i.date, startDay);
+    const period = getFinancialPeriod(i.date, cycle);
     if (period.month !== i.month || period.year !== i.year) {
-      changed = true;
+      moved++;
       return { ...i, ...period };
     }
     return i;
   });
-  return { expenses: newExpenses, income: newIncome, changed };
+  return { expenses: newExpenses, income: newIncome, changed: moved > 0, moved };
 }
 
 /** Periods whose alert keys stay live: the selected financial period + the previous one. */
@@ -335,14 +343,25 @@ function alertKeepPeriods(state: { selectedMonth: string; selectedYear: number }
 
 
 // ── Financial cycle init (reads localStorage before store creation) ─────────
-function getSavedCycleStart(): number {
-  if (typeof window === 'undefined') return 25;
-  const saved = localStorage.getItem('spendwise_cycle_start');
-  const n = saved ? parseInt(saved, 10) : 25;
-  return isNaN(n) ? 25 : Math.min(28, Math.max(1, n));
+// The per-month schedule is the source of truth; the legacy single-day key is
+// the migration fallback so existing users' data never relabels on load.
+function getSavedSchedule(): CycleSchedule {
+  const legacyDay = (): number => {
+    const saved = localStorage.getItem('spendwise_cycle_start');
+    const n = saved ? parseInt(saved, 10) : 25;
+    return isNaN(n) ? 25 : Math.min(28, Math.max(1, n));
+  };
+  if (typeof window === 'undefined') return scheduleFromLegacy(25);
+  const raw = localStorage.getItem('spendwise_cycle_schedule');
+  if (raw) {
+    try { return normalizeSchedule(JSON.parse(raw), legacyDay()); }
+    catch { /* corrupted — fall through to legacy */ }
+  }
+  return scheduleFromLegacy(legacyDay());
 }
-const initCycleStart = getSavedCycleStart();
-const initPeriod     = getCurrentFinancialPeriod(initCycleStart);
+const initSchedule   = getSavedSchedule();
+const initPeriod     = getCurrentFinancialPeriod(initSchedule);
+const initCycleStart = startDayFor(initSchedule, periodKey(initPeriod.month, initPeriod.year));
 
 function getSavedCurrency(): string {
   if (typeof window === 'undefined') return 'INR';
@@ -387,7 +406,7 @@ let loadRetryCount = 0;
 function getLatestSyncPayload(): RemoteData {
   const {
     expenses, income, categories, recurring, goals,
-    currency, financialCycleStart, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
+    currency, financialCycleStart, cycleSchedule, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
     selectedCity, savingsTarget, categoryBudgets, alertThresholds, alertsEnabled,
     acknowledgedAlerts, notifiedAlerts, dismissedOpportunities, mutedOpportunityCategories,
     spendingTargets, openingBalance, themePreference,
@@ -395,7 +414,7 @@ function getLatestSyncPayload(): RemoteData {
   return {
     expenses, income, categories, recurring, goals,
     settings: {
-      currency, financialCycleStart, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
+      currency, financialCycleStart, cycleSchedule, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
       selectedCity, savingsTarget, categoryBudgets, alertThresholds, alertsEnabled,
       acknowledgedAlerts, notifiedAlerts, dismissedOpportunities, mutedOpportunityCategories,
       spendingTargets, openingBalance, themePreference,
@@ -615,7 +634,7 @@ async function loadFromSupabase() {
     const { categories: migratedCats } = migrateCategories(rawCategories);
     // Apply the cycle mapping directly — migrateToFinancialCycle() would
     // schedule a sync and push this stale backup over fresher remote data.
-    const cycled = applyCycle(parsedExpenses, parsedIncome, useBudgetStore.getState().financialCycleStart);
+    const cycled = applyCycle(parsedExpenses, parsedIncome, useBudgetStore.getState().cycleSchedule);
     useBudgetStore.setState({ expenses: cycled.expenses, income: cycled.income, categories: migratedCats });
     localHydrated = true;
     useBudgetStore.setState({ networkError: true });
@@ -646,11 +665,11 @@ async function loadFromSupabase() {
     if (!Array.isArray(rawCategories))  rawCategories  = defaultCategories;
     const { categories: migratedCats, changed } = migrateCategories(rawCategories);
     // Apply the cycle mapping before setState/push (pure — no sync scheduled)
-    const cycled = applyCycle(parsedExpenses, parsedIncome, useBudgetStore.getState().financialCycleStart);
+    const cycled = applyCycle(parsedExpenses, parsedIncome, useBudgetStore.getState().cycleSchedule);
 
     // Include current local settings in the initial upload
     const {
-      currency, financialCycleStart, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
+      currency, financialCycleStart, cycleSchedule, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
       selectedCity, savingsTarget, categoryBudgets, alertThresholds, alertsEnabled,
       acknowledgedAlerts, notifiedAlerts, dismissedOpportunities, mutedOpportunityCategories,
       spendingTargets, openingBalance, themePreference,
@@ -662,7 +681,7 @@ async function loadFromSupabase() {
       recurring:  parsedRecurring,
       goals:      parsedGoals,
       settings:   {
-        currency, financialCycleStart, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
+        currency, financialCycleStart, cycleSchedule, monthlyBudgets, budgetCategoryIds, excludedCategoryIds,
         selectedCity, savingsTarget, categoryBudgets, alertThresholds, alertsEnabled,
         acknowledgedAlerts, notifiedAlerts, dismissedOpportunities, mutedOpportunityCategories,
         spendingTargets, openingBalance, themePreference,
@@ -718,7 +737,14 @@ async function loadFromSupabase() {
     if (remoteSettings.currency && typeof remoteSettings.currency === 'string') {
       settingsUpdate.currency = remoteSettings.currency;
     }
-    if (typeof remoteSettings.financialCycleStart === 'number' && remoteSettings.financialCycleStart >= 1 && remoteSettings.financialCycleStart <= 28) {
+    if (Array.isArray(remoteSettings.cycleSchedule) && remoteSettings.cycleSchedule.length > 0) {
+      const sched = normalizeSchedule(remoteSettings.cycleSchedule);
+      settingsUpdate.cycleSchedule = sched;
+      const cur = getCurrentFinancialPeriod(sched);
+      settingsUpdate.financialCycleStart = startDayFor(sched, periodKey(cur.month, cur.year));
+    } else if (typeof remoteSettings.financialCycleStart === 'number' && remoteSettings.financialCycleStart >= 1 && remoteSettings.financialCycleStart <= 28) {
+      const sched = scheduleFromLegacy(remoteSettings.financialCycleStart);
+      settingsUpdate.cycleSchedule = sched;
       settingsUpdate.financialCycleStart = remoteSettings.financialCycleStart;
     }
     if (remoteSettings.monthlyBudgets && typeof remoteSettings.monthlyBudgets === 'object') {
@@ -785,7 +811,7 @@ async function loadFromSupabase() {
           && typeof ob.createdAt === 'string' && typeof ob.updatedAt === 'string'
           && Object.keys(validateBaseline(
             { startYear: ob.startYear, amount: ob.amount, effectiveDate: ob.effectiveDate },
-            remoteSettings.financialCycleStart ?? useBudgetStore.getState().financialCycleStart,
+            settingsUpdate.cycleSchedule ?? useBudgetStore.getState().cycleSchedule,
           )).length === 0) {
         settingsUpdate.openingBalance = ob;
       }
@@ -845,7 +871,7 @@ async function loadFromSupabase() {
 
   // Apply the financial-cycle mapping directly — migrateToFinancialCycle()
   // would schedule a sync; the conditional push below covers any relabelling.
-  const cycled = applyCycle(remote.expenses, remote.income, useBudgetStore.getState().financialCycleStart);
+  const cycled = applyCycle(remote.expenses, remote.income, useBudgetStore.getState().cycleSchedule);
   remote.expenses = cycled.expenses;
   remote.income = cycled.income;
 
@@ -916,6 +942,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
   openingBalance: null,
   themePreference: getStoredTheme(),
   financialCycleStart: initCycleStart,
+  cycleSchedule: initSchedule,
   monthlyBudgets: typeof window !== 'undefined' ? (() => { try { const raw = localStorage.getItem('spendwise_monthly_budgets'); if (raw) return JSON.parse(raw); const legacy = parseFloat(localStorage.getItem('spendwise_monthly_budget') ?? '0'); return legacy > 0 ? { _default: legacy } : {}; } catch { return {}; } })() : {},
   budgetCategoryIds: typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('spendwise_budget_categories') ?? '[]'); } catch { return []; } })() : [],
   savingsTarget: 20,
@@ -996,28 +1023,52 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
     scheduleSyncToSupabase();
   },
 
+  // Legacy quick action: applies to the CURRENT period onward (the next
+  // explicit rule keeps its own day) — it no longer rewrites all history.
   setFinancialCycleStart: (day: number) => {
-    const clamped = Math.min(28, Math.max(1, day));
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('spendwise_cycle_start', String(clamped));
-    }
-    set({ financialCycleStart: clamped });
-    // Re-migrate all data and jump to current financial period
-    get().migrateToFinancialCycle();
-    const period = getCurrentFinancialPeriod(clamped);
-    set({ selectedMonth: period.month, selectedYear: period.year });
-    scheduleSyncToSupabase();
+    const cur = getCurrentFinancialPeriod(get().cycleSchedule);
+    get().changeCycleFrom(periodKey(cur.month, cur.year), day);
   },
 
+  setCycleSchedule: (next: CycleSchedule) => {
+    const schedule = simplifySchedule(normalizeSchedule(next));
+    const { expenses, income } = get();
+    const { expenses: newExpenses, income: newIncome, moved } = applyCycle(expenses, income, schedule);
+    const period = getCurrentFinancialPeriod(schedule);
+    const derived = startDayFor(schedule, periodKey(period.month, period.year));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('spendwise_cycle_schedule', JSON.stringify(schedule));
+      localStorage.setItem('spendwise_cycle_start', String(derived));   // older clients
+    }
+    set({
+      cycleSchedule: schedule,
+      financialCycleStart: derived,
+      expenses: newExpenses,
+      income: newIncome,
+      // selected month/year is a label — labels always exist, so it stays
+    });
+    scheduleSyncToSupabase();
+    return { moved };
+  },
+
+  changeCycleFrom: (key, day) =>
+    get().setCycleSchedule(setCycleFrom(get().cycleSchedule, key, day)),
+  changeCycleForMonth: (key, day) =>
+    get().setCycleSchedule(setCycleForMonthOnly(get().cycleSchedule, key, day)),
+  changeCycleForAll: (day) =>
+    get().setCycleSchedule(setCycleForAll(get().cycleSchedule, day)),
+  removeCycleRule: (key) =>
+    get().setCycleSchedule(removeCycleRule(get().cycleSchedule, key)),
+
   migrateToFinancialCycle: () => {
-    const { financialCycleStart, expenses, income } = get();
-    const { expenses: newExpenses, income: newIncome } = applyCycle(expenses, income, financialCycleStart);
+    const { cycleSchedule, expenses, income } = get();
+    const { expenses: newExpenses, income: newIncome } = applyCycle(expenses, income, cycleSchedule);
     set({ expenses: newExpenses, income: newIncome });
     scheduleSyncToSupabase();
   },
 
   addExpense: (expense: Expense) => {
-    const period = getFinancialPeriod(expense.date, get().financialCycleStart);
+    const period = getFinancialPeriod(expense.date, get().cycleSchedule);
     const withPeriod = { ...expense, ...period };
     set((state) => ({ expenses: [...state.expenses, withPeriod] }));
     scheduleSyncToSupabase();
@@ -1035,7 +1086,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
         const merged = { ...e, ...updates };
         // Recalculate financial period when date changes
         if (updates.date) {
-          const period = getFinancialPeriod(merged.date, state.financialCycleStart);
+          const period = getFinancialPeriod(merged.date, state.cycleSchedule);
           return { ...merged, ...period };
         }
         return merged;
@@ -1045,7 +1096,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
   },
 
   addIncome: (income: Income) => {
-    const period = getFinancialPeriod(income.date, get().financialCycleStart);
+    const period = getFinancialPeriod(income.date, get().cycleSchedule);
     const withPeriod = { ...income, ...period };
     set((state) => ({ income: [...state.income, withPeriod] }));
     scheduleSyncToSupabase();
@@ -1063,7 +1114,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
         const merged = { ...i, ...updates };
         // Recalculate financial period when date changes
         if (updates.date) {
-          const period = getFinancialPeriod(merged.date, state.financialCycleStart);
+          const period = getFinancialPeriod(merged.date, state.cycleSchedule);
           return { ...merged, ...period };
         }
         return merged;
@@ -1220,7 +1271,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
     const due = generateDue(state.recurring, existingIds, todayLocalISO());
     const rulesChanged = due.rules.some((r, i) => r !== state.recurring[i]);
     if (due.expenses.length === 0 && due.income.length === 0 && !rulesChanged) return;
-    const startDay = state.financialCycleStart;
+    const cycle = state.cycleSchedule;
     // Generated balance-funded occurrences must never take the available
     // balance below zero — cap the balance portion against the evolving
     // overall balance and surface what was adjusted via a toast.
@@ -1228,14 +1279,14 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
       baseline: state.openingBalance,
       expenses: state.expenses,
       income: state.income,
-      financialCycleStart: state.financialCycleStart,
+      financialCycleStart: state.cycleSchedule,
     });
     set({
       expenses: capped.expenses.length
-        ? [...state.expenses, ...capped.expenses.map((e) => ({ ...e, ...getFinancialPeriod(e.date, startDay) }))]
+        ? [...state.expenses, ...capped.expenses.map((e) => ({ ...e, ...getFinancialPeriod(e.date, cycle) }))]
         : state.expenses,
       income: due.income.length
-        ? [...state.income, ...due.income.map((i) => ({ ...i, ...getFinancialPeriod(i.date, startDay) }))]
+        ? [...state.income, ...due.income.map((i) => ({ ...i, ...getFinancialPeriod(i.date, cycle) }))]
         : state.income,
       recurring: due.rules,
       fundingNotices: capped.notices.length
@@ -1381,7 +1432,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
   // ── Annual opening balance ────────────────────────────────────────────────
   setOpeningBalance: (input: { startYear: number; amount: number; effectiveDate: string }) => {
     // second line of defence — the modal already runs the same validation
-    if (Object.keys(validateBaseline(input, get().financialCycleStart)).length > 0) return;
+    if (Object.keys(validateBaseline(input, get().cycleSchedule)).length > 0) return;
     const now = new Date().toISOString();
     set(state => ({
       openingBalance: {

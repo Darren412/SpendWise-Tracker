@@ -61,13 +61,13 @@ export default function TransactionsWorkspace({ onAddExpense, onAddIncome, initi
     expenses, income, categories, recurring,
     selectedMonth, selectedYear, selectedCity,
     excludedCategoryIds,
-    financialCycleStart, currency,
+    cycleSchedule, currency,
     deleteExpense, deleteIncome, updateExpense, updateIncome,
     convertToRecurring,
   } = useBudgetStore();
 
   const sym = currencySymbol(currency);
-  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
   const { availableOn } = useMajorExpenses();
 
   // ── Filter state ──────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ export default function TransactionsWorkspace({ onAddExpense, onAddIncome, initi
   const doSaveEdit = (balancePart: number | null) => {
     if (!editState) return;
     const amt = parseFloat(editState.amount);
-    const period = getFinancialPeriod(editState.date, financialCycleStart);
+    const period = getFinancialPeriod(editState.date, cycleSchedule);
     if (editState.type === 'expense') {
       updateExpense(editState.id, {
         description: editState.description.trim(),
@@ -344,12 +344,12 @@ export default function TransactionsWorkspace({ onAddExpense, onAddIncome, initi
     const filterLines = describeFilters(filters, categories, sym, {
       label: new Date(selectedYear, parseInt(selectedMonth, 10) - 1, 1)
         .toLocaleString('en-IN', { month: 'short', year: 'numeric' }),
-      range: formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart),
+      range: formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule),
     });
     const html = buildReportHTML({
       title: 'Transactions Report',
       subtitle: 'Spendwise · filtered transaction export',
-      dateRangeLabel: formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart),
+      dateRangeLabel: formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule),
       filtersSummary: filterLines,
       currency,
       summary: [

@@ -28,7 +28,7 @@ const labelStyle: React.CSSProperties = {
 export default function OpeningBalanceModal({ onClose }: { onClose: () => void }) {
   const {
     openingBalance, setOpeningBalance, clearOpeningBalance,
-    expenses, income, financialCycleStart, currency,
+    expenses, income, cycleSchedule, currency,
   } = useBudgetStore();
   const isEdit = !!openingBalance;
   const sym = currencySymbol(currency);
@@ -37,17 +37,17 @@ export default function OpeningBalanceModal({ onClose }: { onClose: () => void }
     const set = new Set<number>();
     expenses.forEach(e => set.add(e.year));
     income.forEach(i => set.add(i.year));
-    set.add(getCurrentFinancialPeriod(financialCycleStart).year);
+    set.add(getCurrentFinancialPeriod(cycleSchedule).year);
     if (openingBalance) set.add(openingBalance.startYear);
     return [...set].sort((a, b) => b - a);
-  }, [expenses, income, financialCycleStart, openingBalance]);
+  }, [expenses, income, cycleSchedule, openingBalance]);
 
   const [startYear, setStartYear] = useState(
-    openingBalance?.startYear ?? getCurrentFinancialPeriod(financialCycleStart).year
+    openingBalance?.startYear ?? getCurrentFinancialPeriod(cycleSchedule).year
   );
   const [amountStr, setAmountStr] = useState(openingBalance ? String(openingBalance.amount) : '');
   const [effectiveDate, setEffectiveDate] = useState(
-    openingBalance?.effectiveDate ?? defaultEffectiveDate(startYear, financialCycleStart)
+    openingBalance?.effectiveDate ?? defaultEffectiveDate(startYear, cycleSchedule)
   );
   const [dateTouched, setDateTouched] = useState(isEdit);
   const [errors, setErrors] = useState<BaselineErrors>({});
@@ -57,13 +57,13 @@ export default function OpeningBalanceModal({ onClose }: { onClose: () => void }
 
   const changeYear = (y: number) => {
     setStartYear(y);
-    if (!dateTouched) setEffectiveDate(defaultEffectiveDate(y, financialCycleStart));
+    if (!dateTouched) setEffectiveDate(defaultEffectiveDate(y, cycleSchedule));
   };
   const changeDate = (iso: string) => { setEffectiveDate(iso); setDateTouched(true); };
 
   const save = () => {
     const input = { startYear, amount, effectiveDate };
-    const errs = validateBaseline(input, financialCycleStart);
+    const errs = validateBaseline(input, cycleSchedule);
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
     setOpeningBalance(input);

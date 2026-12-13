@@ -234,11 +234,11 @@ export default function InsightsWorkspace() {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity,
     excludedCategoryIds,
-    financialCycleStart, currency,
+    cycleSchedule, currency,
   } = useBudgetStore();
 
   const sym = currencySymbol(currency);
-  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+  const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
   const { availableNow } = useMajorExpenses();
 
   // ── Chat state ─────────────────────────────────────────────────────────────
@@ -306,8 +306,8 @@ export default function InsightsWorkspace() {
     return { total: items.reduce((s, e) => s + fundingParts(e).balance, 0), count: items.length };
   }, [actualPeriodExpenses]);
 
-  const monthHistory  = useMemo(() => buildMonthHistory(regularAll, income, selectedMonth, selectedYear, financialCycleStart, 6), [regularAll, income, selectedMonth, selectedYear, financialCycleStart]);
-  const catTrends     = useMemo(() => buildCategoryTrends(regularAll, categories, selectedMonth, selectedYear, selectedCity, financialCycleStart, excludedCategoryIds), [regularAll, categories, selectedMonth, selectedYear, selectedCity, financialCycleStart, excludedCategoryIds]);
+  const monthHistory  = useMemo(() => buildMonthHistory(regularAll, income, selectedMonth, selectedYear, cycleSchedule, 6), [regularAll, income, selectedMonth, selectedYear, cycleSchedule]);
+  const catTrends     = useMemo(() => buildCategoryTrends(regularAll, categories, selectedMonth, selectedYear, selectedCity, cycleSchedule, excludedCategoryIds), [regularAll, categories, selectedMonth, selectedYear, selectedCity, cycleSchedule, excludedCategoryIds]);
   const recurringItems = useMemo(() => detectRecurring(regularAll, 6), [regularAll]);
   const anomalies     = useMemo(() => detectAnomalies(periodExpenses, regularAll, categories, 3), [periodExpenses, regularAll, categories]);
   const prediction    = useMemo(() => buildPrediction(periodExpenses, monthHistory, start, end, totalIncome), [periodExpenses, monthHistory, start, end, totalIncome]);
@@ -323,12 +323,12 @@ export default function InsightsWorkspace() {
 
   // ── Yearly computed data ───────────────────────────────────────────────────
   const yearSummary = useMemo(() =>
-    buildYearSummary(regularAll, income, yearlyYear, financialCycleStart),
-    [regularAll, income, yearlyYear, financialCycleStart]);
+    buildYearSummary(regularAll, income, yearlyYear, cycleSchedule),
+    [regularAll, income, yearlyYear, cycleSchedule]);
 
   const yearlyCatTrends = useMemo(() =>
-    buildYearlyCategoryBreakdown(regularAll, categories, yearlyYear, selectedCity, financialCycleStart, excludedCategoryIds, yearlyYear - 1),
-    [regularAll, categories, yearlyYear, selectedCity, financialCycleStart, excludedCategoryIds]);
+    buildYearlyCategoryBreakdown(regularAll, categories, yearlyYear, selectedCity, cycleSchedule, excludedCategoryIds, yearlyYear - 1),
+    [regularAll, categories, yearlyYear, selectedCity, cycleSchedule, excludedCategoryIds]);
 
   // Balance-funded outflows for the displayed year (actual amounts)
   const majorYear = useMemo(() => {

@@ -42,7 +42,7 @@ export default function ReportsWorkspace() {
   const {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity, excludedCategoryIds,
-    budgetCategoryIds, getMonthlyBudget, financialCycleStart, currency,
+    budgetCategoryIds, getMonthlyBudget, cycleSchedule, currency,
     categoryBudgets, openingBalance,
   } = useBudgetStore();
   const ledger = useBalanceLedger();
@@ -73,7 +73,7 @@ export default function ReportsWorkspace() {
     const months = range === 'period' ? 1 : range === 'custom' ? 24 : parseInt(range, 10);
     const s = buildMonthlySeries(expenses, income, {
       endMonth: selectedMonth, endYear: selectedYear, months,
-      financialCycleStart, selectedCity, excludedCategoryIds,
+      financialCycleStart: cycleSchedule, selectedCity, excludedCategoryIds,
       budgetCategoryIds, getBudget: getMonthlyBudget,
     });
     if (range !== 'custom') return s;
@@ -82,7 +82,7 @@ export default function ReportsWorkspace() {
 
   /** Transactions respecting global scoping (city + excluded categories) over the range. */
   const rangeRows = (): TxnRow[] => {
-    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+    const { start, end } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
     const f = range === 'period'
       ? EMPTY_FILTERS
       : range === 'custom'
@@ -100,7 +100,7 @@ export default function ReportsWorkspace() {
   };
 
   const rangeLabel = (): string => {
-    if (range === 'period') return formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart);
+    if (range === 'period') return formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule);
     if (range === 'custom') return `${customFrom} → ${customTo}`;
     const s = rangeSeries();
     return s.length ? `${s[0].start} → ${s[s.length - 1].end}` : '—';
@@ -131,7 +131,7 @@ export default function ReportsWorkspace() {
         const expensesOnly = rangeRows()
           .filter((r): r is Extract<TxnRow, { _type: 'expense' }> => r._type === 'expense');
         const atEnd = availableBalanceOn(
-          { baseline: openingBalance, expenses, income, financialCycleStart }, b?.to ?? todayLocalISO());
+          { baseline: openingBalance, expenses, income, financialCycleStart: cycleSchedule }, b?.to ?? todayLocalISO());
         return { title, rangeText, dataset: majorExpensesDataset(expensesOnly, categories, b, atEnd) };
       }
       case 'tax':

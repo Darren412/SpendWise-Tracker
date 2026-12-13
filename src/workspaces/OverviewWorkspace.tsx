@@ -26,7 +26,7 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
     expenses: allExpenses,
     getMonthlyIncome,
     categories,
-    financialCycleStart, currency, selectedCity,
+    cycleSchedule, currency, selectedCity,
     excludedCategoryIds,
     monthlyBudgets, budgetCategoryIds,
     setMonthlyBudget, getMonthlyBudget, setBudgetCategoryIds,
@@ -79,15 +79,15 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
   const savingsRate = totalIncome > 0 ? Math.round((netBalance / totalIncome) * 100) : 0;
 
   // ── Period timing ──────────────────────────────────────────────────────────
-  const { start: periodStart } = getFinancialMonthRange(selectedMonth, selectedYear, financialCycleStart);
+  const { start: periodStart } = getFinancialMonthRange(selectedMonth, selectedYear, cycleSchedule);
   const today = new Date();
   const daysElapsed = Math.max(1, Math.min(Math.ceil((today.getTime() - periodStart.getTime()) / 86400000), 31));
 
   // City-scoped daily average spend
   const avgDailySpend = cityTotalExpenses / daysElapsed;
 
-  const periodRange   = formatFinancialPeriodRange(selectedMonth, selectedYear, financialCycleStart);
-  const currentPeriod = getCurrentFinancialPeriod(financialCycleStart);
+  const periodRange   = formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule);
+  const currentPeriod = getCurrentFinancialPeriod(cycleSchedule);
 
   // ── Previous period — global, for fair MoM comparison ────────────────────
   const prevM = useMemo(() => {

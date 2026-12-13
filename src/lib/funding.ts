@@ -1,6 +1,6 @@
 import { Expense, Category, FundingSource } from '@/types';
 import { getSpendClass } from '@/lib/spendClass';
-import { getFinancialMonthRange, getFinancialPeriod } from '@/utils/financialCycle';
+import { getFinancialMonthRange, getFinancialPeriod, CycleLike } from '@/utils/financialCycle';
 import { availableBalanceOn, BalanceLedgerInputs } from '@/lib/balance';
 
 export type { BalanceLedgerInputs } from '@/lib/balance';
@@ -95,7 +95,7 @@ const ISO = (d: Date) =>
 export function essentialMonthlyAverage(
   expenses: Expense[],
   categories: Category[],
-  opts: { financialCycleStart: number; today: string; months?: number },
+  opts: { financialCycleStart: CycleLike; today: string; months?: number },
 ): { avg: number | null; monthsUsed: number } {
   const { financialCycleStart, today } = opts;
   const n = opts.months ?? 3;

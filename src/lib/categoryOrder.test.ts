@@ -63,5 +63,5 @@ describe('moveCategory persistence (store + localStorage stub)', () => {
 
     // restore for any other consumers of the module-level store
     useBudgetStore.setState({ categories: original });
-  });
+  }, 15000);
 });

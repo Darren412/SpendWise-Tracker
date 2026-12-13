@@ -17,7 +17,7 @@ export function useSavingsAnalysis(baselineWindow: 3 | 6 | 12): SavingsAnalysis 
   const recurring = useBudgetStore(s => s.recurring);
   const categoryBudgets = useBudgetStore(s => s.categoryBudgets);
   const spendingTargets = useBudgetStore(s => s.spendingTargets);
-  const financialCycleStart = useBudgetStore(s => s.financialCycleStart);
+  const cycleSchedule = useBudgetStore(s => s.cycleSchedule);
   const selectedMonth = useBudgetStore(s => s.selectedMonth);
   const selectedYear = useBudgetStore(s => s.selectedYear);
   const selectedCity = useBudgetStore(s => s.selectedCity);
@@ -28,12 +28,12 @@ export function useSavingsAnalysis(baselineWindow: 3 | 6 | 12): SavingsAnalysis 
 
   return useMemo(() => analyzeSavings({
     expenses, categories, recurring, categoryBudgets, spendingTargets,
-    financialCycleStart, selectedMonth, selectedYear, selectedCity,
+    financialCycleStart: cycleSchedule, selectedMonth, selectedYear, selectedCity,
     excludedCategoryIds, baselineWindow, today: todayLocalISO(),
     dismissed, mutedCategoryIds, currency,
   }), [
     expenses, categories, recurring, categoryBudgets, spendingTargets,
-    financialCycleStart, selectedMonth, selectedYear, selectedCity,
+    cycleSchedule, selectedMonth, selectedYear, selectedCity,
     excludedCategoryIds, baselineWindow, dismissed, mutedCategoryIds, currency,
   ]);
 }

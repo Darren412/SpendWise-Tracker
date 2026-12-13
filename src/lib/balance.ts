@@ -1,5 +1,5 @@
 import { Expense, Income, OpeningBalanceBaseline } from '@/types';
-import { getFinancialMonthRange } from '@/utils/financialCycle';
+import { getFinancialMonthRange, CycleLike } from '@/utils/financialCycle';
 import { fundingParts } from '@/lib/funding';
 
 export interface MonthBalance {
@@ -31,7 +31,7 @@ export interface YearBalance {
 }
 
 export interface BalanceLedgerOptions {
-  financialCycleStart: number;
+  financialCycleStart: CycleLike;
   throughYear: number;
   today: string;            // 'YYYY-MM-DD'
 }
@@ -41,7 +41,7 @@ const ISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** First day of the January financial period of `startYear` (e.g. 2025-12-25 with cycle 25). */
-export function defaultEffectiveDate(startYear: number, financialCycleStart: number): string {
+export function defaultEffectiveDate(startYear: number, financialCycleStart: CycleLike): string {
   return ISO(getFinancialMonthRange('01', startYear, financialCycleStart).start);
 }
 
@@ -49,7 +49,7 @@ export type BaselineErrors = Partial<Record<'startYear' | 'amount' | 'effectiveD
 
 export function validateBaseline(
   input: { startYear: number; amount: number; effectiveDate: string },
-  financialCycleStart: number,
+  financialCycleStart: CycleLike,
 ): BaselineErrors {
   const errors: BaselineErrors = {};
   if (!Number.isInteger(input.startYear) || input.startYear < 1970 || input.startYear > 2100) {
@@ -186,7 +186,7 @@ export interface BalanceLedgerInputs {
   baseline: OpeningBalanceBaseline | null;
   expenses: Expense[];
   income: Income[];
-  financialCycleStart: number;
+  financialCycleStart: CycleLike;
 }
 
 /**
