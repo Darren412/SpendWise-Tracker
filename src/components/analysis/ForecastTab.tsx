@@ -5,7 +5,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell,
 } from 'recharts';
-import { Activity, Info } from 'lucide-react';
+import { Activity, Info, TrendingDown } from 'lucide-react';
+import EmptyState from '@/components/EmptyState';
 import { useBudgetStore } from '@/store/budgetStore';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
 import { currencySymbol, formatCurrency, formatCurrencyShort } from '@/utils/currency';
@@ -166,14 +167,12 @@ export default function ForecastTab({ series, currency }: {
       <ThisMonthProjection />
 
       {fc.status === 'insufficient' ? (
-        <div className="panel" style={{ padding: '48px 24px', textAlign: 'center' }}>
-          <div style={{ fontSize: 36, marginBottom: 12 }}>📉</div>
-          <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-700)', marginBottom: 6 }}>
-            Need {fc.monthsNeeded} complete months of data — you have {fc.monthsAvailable}
-          </div>
-          <div style={{ fontSize: '0.8125rem', color: 'var(--text-400)' }}>
-            Keep logging transactions — forecasts appear once enough complete months exist.
-          </div>
+        <div className="panel">
+          <EmptyState
+            icon={TrendingDown}
+            title={`Need ${fc.monthsNeeded} complete months of data — you have ${fc.monthsAvailable}`}
+            text="Keep logging transactions — forecasts appear once enough complete months exist."
+          />
         </div>
       ) : (
         <>

@@ -5,6 +5,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, ReferenceLine, Cell,
 } from 'recharts';
+import { CalendarDays } from 'lucide-react';
+import EmptyState from '@/components/EmptyState';
 import { useBudgetStore } from '@/store/budgetStore';
 import { formatCurrencyShort } from '@/utils/currency';
 import type { MonthPoint } from '@/lib/trends';
@@ -60,7 +62,7 @@ export default function CompareTab({ comparePool, selected, onToggle, currency }
       <div className="panel" style={{ padding: '16px 20px', marginBottom: 16 }}>
         <div style={{ ...panelTitle, marginBottom: 10 }}>Pick 2–6 months to compare</div>
         {comparePool.length === 0 ? (
-          <div style={{ fontSize: '0.8125rem', color: 'var(--text-400)' }}>No months with data yet.</div>
+          <EmptyState icon={CalendarDays} title="No months with data yet." />
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Months to compare">
             {comparePool.map(p => {

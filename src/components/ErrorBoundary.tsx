@@ -6,7 +6,7 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 interface Props {
   /** Human-readable area name shown in the fallback ("Something went wrong in {name}"). */
   name: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 interface State {
   hasError: boolean;

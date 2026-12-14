@@ -114,6 +114,8 @@ async function loadMods() {
 
 function renderAll() {
   const { OverviewWorkspace, TransactionsWorkspace, AnalysisWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary, PlanCard } = mods;
+  // Defaulted destructured props defeat createElement's generic inference — widen to a loose component type.
+  type C = React.ComponentType<Record<string, unknown>>;
   const noop = () => {};
   const cases: [string, ReturnType<typeof createElement>][] = [
     ['Overview', createElement(OverviewWorkspace, { onNavigate: noop })],
@@ -125,16 +127,16 @@ function renderAll() {
     ['Analysis/compare', createElement(AnalysisWorkspace, { initialTab: 'compare' })],
     ['Analysis/forecast', createElement(AnalysisWorkspace, { initialTab: 'forecast' })],
     ['Insights', createElement(InsightsWorkspace)],
-    ['Insights/behavior', createElement(InsightsWorkspace, { initialTab: 'behavior' })],
-    ['Insights/yearly insights', createElement(InsightsWorkspace, { initialScope: 'yearly', initialYearlyTab: 'insights' })],
-    ['Insights/yearly breakdown', createElement(InsightsWorkspace, { initialScope: 'yearly', initialYearlyTab: 'breakdown' })],
+    ['Insights/behavior', createElement(InsightsWorkspace as C, { initialTab: 'behavior' })],
+    ['Insights/yearly insights', createElement(InsightsWorkspace as C, { initialScope: 'yearly', initialYearlyTab: 'insights' })],
+    ['Insights/yearly breakdown', createElement(InsightsWorkspace as C, { initialScope: 'yearly', initialYearlyTab: 'breakdown' })],
     ['Planning/save', createElement(PlanningWorkspace, { initialTab: 'save' })],
     ['Planning/major', createElement(PlanningWorkspace, { initialTab: 'major' })],
     ['Planning/goals', createElement(PlanningWorkspace, { initialTab: 'goals' })],
     ['Planning/budgets', createElement(PlanningWorkspace, { initialTab: 'budgets' })],
     ['Reports', createElement(ReportsWorkspace)],
-    ['Reports/pdf', createElement(ReportsWorkspace, { initialFormat: 'pdf' })],
-    ['Reports/excel', createElement(ReportsWorkspace, { initialFormat: 'excel' })],
+    ['Reports/pdf', createElement(ReportsWorkspace as C, { initialFormat: 'pdf' })],
+    ['Reports/excel', createElement(ReportsWorkspace as C, { initialFormat: 'excel' })],
     ['PlanCard/savings', createElement(PlanCard, { onNavigate: noop, initialTab: 'savings' })],
     ['PlanCard/goals', createElement(PlanCard, { onNavigate: noop, initialTab: 'goals' })],
     ['PlanCard/major', createElement(PlanCard, { onNavigate: noop, initialTab: 'major' })],
