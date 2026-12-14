@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useBudgetStore } from '@/store/budgetStore';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
+import { useFinancialHealth } from '@/hooks/useFinancialHealth';
 import { useMajorExpenses } from '@/hooks/useMajorExpenses';
 import { fundingParts } from '@/lib/funding';
 import { currencySymbol } from '@/utils/currency';
@@ -20,7 +21,6 @@ import {
   detectRecurring,
   detectAnomalies,
   buildPrediction,
-  computeHealthScore,
   buildBehaviorProfile,
   buildCityComparison,
   buildNarrativeSummary,
@@ -314,7 +314,7 @@ export default function InsightsWorkspace() {
   const prediction    = useMemo(() => buildPrediction(periodExpenses, monthHistory, start, end, totalIncome), [periodExpenses, monthHistory, start, end, totalIncome]);
   const behaviorProfile = useMemo(() => buildBehaviorProfile(periodExpenses, categories), [periodExpenses, categories]);
   const cityComparison  = useMemo(() => buildCityComparison(periodExpenses, categories), [periodExpenses, categories]);
-  const healthScore   = useMemo(() => computeHealthScore(totalExpenses, totalIncome, monthHistory, catTrends, recurringItems), [totalExpenses, totalIncome, monthHistory, catTrends, recurringItems]);
+  const healthScore   = useFinancialHealth();
   const insightCards  = useMemo(() => {
     const cards = generateInsightCards(totalExpenses, totalIncome, savingsRate, catTrends, monthHistory, anomalies, prediction, recurringItems, sym);
     const majorCard = buildMajorExpenseInsight(actualPeriodExpenses, categories, sym);
@@ -511,12 +511,7 @@ export default function InsightsWorkspace() {
             <button onClick={() => setShowHealthDrilldown(false)} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-400)' }}><X size={14}/></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-            {[
-              { label: 'Savings',    score: healthScore.breakdown.savings,    max: 25, desc: 'Income saved this period' },
-              { label: 'Discipline', score: healthScore.breakdown.discipline, max: 25, desc: 'Spending consistency' },
-              { label: 'Stability',  score: healthScore.breakdown.volatility, max: 25, desc: 'Month-over-month variance' },
-              { label: 'Recurring',  score: healthScore.breakdown.consistency, max: 25, desc: 'Predictable payments' },
-            ].map(row => (
+            {healthScore.components.map(row => (
               <div key={row.label} style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-800)' }}>{row.label}</span>
@@ -525,16 +520,16 @@ export default function InsightsWorkspace() {
                 <div style={{ height: 6, background: 'var(--bg-muted)', borderRadius: 99, overflow: 'hidden', marginBottom: 6 }}>
                   <div style={{ height: '100%', width: `${(row.score / row.max) * 100}%`, background: `linear-gradient(90deg, ${healthScore.color}, ${healthScore.color}aa)`, borderRadius: 99, transition: 'width 0.6s ease' }} />
                 </div>
-                <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{row.desc}</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{row.description}</div>
               </div>
             ))}
           </div>
-          {healthScore.explanation.length > 0 && (
+          {healthScore.components.length > 0 && (
             <div style={{ marginTop: 14, padding: '12px 16px', borderRadius: 10, background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
-              {healthScore.explanation.map((line, i) => (
+              {healthScore.components.map((c, i) => (
                 <div key={i} style={{ fontSize: '0.8125rem', color: 'var(--text-600)', lineHeight: 1.6, display: 'flex', gap: 8, padding: '2px 0' }}>
                   <span style={{ color: healthScore.color, flexShrink: 0, fontWeight: 700 }}>•</span>
-                  <span>{line}</span>
+                  <span>{c.explanation}</span>
                 </div>
               ))}
             </div>
