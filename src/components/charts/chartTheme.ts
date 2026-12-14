@@ -40,7 +40,7 @@ const FALLBACKS = {
 
 export function getChartTheme(): ChartTheme {
   const get = (name: string, fallback: string): string => {
-    if (typeof window === 'undefined') return fallback;
+    if (typeof window === 'undefined' || typeof getComputedStyle === 'undefined') return fallback;
     const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     return v || fallback;
   };

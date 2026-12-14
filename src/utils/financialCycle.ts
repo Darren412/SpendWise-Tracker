@@ -120,6 +120,7 @@ export function getFinancialPeriod(
     typeof date === 'string'
       ? new Date(date.includes('T') ? date : date + 'T12:00:00')
       : new Date(date);
+  if (!Number.isFinite(d.getTime())) return { month: '01', year: 1970 }; // malformed — never NaN labels
   const schedule = toSchedule(cycle);
 
   const cal: YMD = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
