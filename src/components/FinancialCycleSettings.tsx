@@ -25,7 +25,7 @@ const keyLabel = (key: string): string => {
 
 type Scope = 'only' | 'from' | 'all';
 
-export default function FinancialCycleSettings() {
+export default function FinancialCycleSettings({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const {
     cycleSchedule, selectedMonth, selectedYear, expenses, income,
     changeCycleForMonth, changeCycleFrom, changeCycleForAll,
@@ -37,7 +37,7 @@ export default function FinancialCycleSettings() {
   const selectedDay = startDayFor(schedule, selectedKey);
   const selectedRange = formatFinancialPeriodRange(selectedMonth, selectedYear, schedule);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   // ── Schedule-list row editing ──────────────────────────────────────────
   const [editingFrom, setEditingFrom] = useState<string | null | undefined>(undefined); // undefined = none

@@ -106,6 +106,6 @@ export function sortGoals(goals: SavingsGoal[]): SavingsGoal[] {
       if (a.targetDate) return -1;
       if (b.targetDate) return 1;
     }
-    return a.createdAt.localeCompare(b.createdAt);
+    return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
   });
 }

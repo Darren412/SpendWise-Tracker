@@ -63,6 +63,7 @@ export function occurrenceDates(
   afterExclusive: string | undefined,
   untilInclusive: string
 ): string[] {
+  if (!rule.startDate) return [];
   const upper = rule.endDate ? minDate(rule.endDate, untilInclusive) : untilInclusive;
   const anchor = parseISO(rule.startDate);
   const out: string[] = [];
@@ -108,7 +109,7 @@ export function generateDue(
   const income: Omit<Income, 'month' | 'year'>[] = [];
 
   const nextRules = rules.map(rule => {
-    if (rule.paused) return rule;
+    if (rule.paused || !rule.startDate) return rule;
 
     const upper = rule.endDate ? minDate(rule.endDate, today) : today;
     const after = rule.generatedThrough ?? addDays(rule.startDate, -1);

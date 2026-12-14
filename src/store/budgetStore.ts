@@ -313,7 +313,7 @@ function applyCycle(
 ): { expenses: Expense[]; income: Income[]; changed: boolean; moved: number } {
   let moved = 0;
   const newExpenses = expenses.map((e) => {
-    if (!e.date) return e;
+    if (!e.date || isNaN(new Date(e.date).getTime())) return e;
     const period = getFinancialPeriod(e.date, cycle);
     if (period.month !== e.month || period.year !== e.year) {
       moved++;
@@ -322,7 +322,7 @@ function applyCycle(
     return e;
   });
   const newIncome = income.map((i) => {
-    if (!i.date) return i;
+    if (!i.date || isNaN(new Date(i.date).getTime())) return i;
     const period = getFinancialPeriod(i.date, cycle);
     if (period.month !== i.month || period.year !== i.year) {
       moved++;
@@ -1239,7 +1239,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
       type,
       amount: txn.amount,
       category: txn.category ?? '',
-      description: type === 'expense' ? (txn as Expense).description : (txn as Income).source,
+      description: type === 'expense' ? (txn as Expense).description : ((txn as Income).source ?? ''),
       city: type === 'expense' ? (txn as Expense).city : undefined,
       frequency,
       startDate: txn.date,
