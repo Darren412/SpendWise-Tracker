@@ -9,6 +9,7 @@ import { formatFinancialPeriodRange, ordinalSuffix, periodKey, startDayFor } fro
 import CategoryOrderList from '@/components/CategoryOrderList';
 import FinancialCycleSettings from '@/components/FinancialCycleSettings';
 import OpeningBalanceModal from '@/components/balance/OpeningBalanceModal';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import type { ThemePreference } from '@/lib/theme';
 import { Settings, User, DollarSign, Calendar, ListOrdered, LogOut, PiggyBank, Sun, Moon, Monitor, Wallet } from 'lucide-react';
 
@@ -372,7 +373,11 @@ export default function SettingsWorkspace() {
 
       </div>
 
-      {balanceModal && <OpeningBalanceModal onClose={() => setBalanceModal(false)} />}
+      {balanceModal && (
+        <ErrorBoundary name="Opening balance">
+          <OpeningBalanceModal onClose={() => setBalanceModal(false)} />
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

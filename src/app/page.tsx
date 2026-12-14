@@ -5,6 +5,7 @@ import LeftPane from '@/components/LeftPane';
 import MobileNav from '@/components/MobileNav';
 import TopToolbar from '@/components/TopToolbar';
 import AddTransactionModal from '@/components/AddTransactionModal';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import LoginPage from '@/components/LoginPage';
 import Toast from '@/components/Toast';
 import { useBudgetStore } from '@/store/budgetStore';
@@ -195,6 +196,7 @@ export default function Home() {
           {/* Workspace viewport */}
           <div className="sw-workspace-viewport">
             <div key={activeWorkspace} className="sw-workspace-fade">
+              <ErrorBoundary key={activeWorkspace} name={activeWorkspace === 'analysis' ? 'Analysis' : `${activeWorkspace.charAt(0).toUpperCase()}${activeWorkspace.slice(1)}`}>
               <Suspense fallback={<WorkspaceSkeleton />}>
                 {activeWorkspace === 'overview'     && <OverviewWorkspace     onNavigate={handleWorkspaceChange} />}
                 {activeWorkspace === 'analysis'     && <AnalysisWorkspace     initialTab={analysisTab} />}
@@ -204,6 +206,7 @@ export default function Home() {
                 {activeWorkspace === 'reports'      && <ReportsWorkspace      />}
                 {activeWorkspace === 'settings'     && <SettingsWorkspace     />}
               </Suspense>
+              </ErrorBoundary>
             </div>
           </div>
 
@@ -211,11 +214,13 @@ export default function Home() {
       </div>
 
       {/* ── Add transaction modal ── */}
-      <AddTransactionModal
-        open={addModal.open}
-        defaultTab={addModal.tab}
-        onClose={() => setAddModal(v => ({ ...v, open: false }))}
-      />
+      <ErrorBoundary name="Add transaction">
+        <AddTransactionModal
+          open={addModal.open}
+          defaultTab={addModal.tab}
+          onClose={() => setAddModal(v => ({ ...v, open: false }))}
+        />
+      </ErrorBoundary>
 
       {/* Budget-alert toast (one-time per newly breached threshold) */}
       <Toast

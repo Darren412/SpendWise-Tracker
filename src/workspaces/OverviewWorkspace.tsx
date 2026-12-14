@@ -14,6 +14,7 @@ import { useRegularExpenses } from '@/hooks/useRegularExpenses';
 import { useFinancialHealth } from '@/hooks/useFinancialHealth';
 import BudgetAlertsBanner from '@/components/BudgetAlertsBanner';
 import PlanCard from '@/components/PlanCard';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 interface OverviewWorkspaceProps {
   onNavigate: (workspace: string) => void;
@@ -341,6 +342,7 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
       </div>
 
       {/* ── Budget Tracker ── */}
+      <ErrorBoundary name="Budget tracker">
       <div ref={budgetConfigRef} style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-default)',
@@ -654,14 +656,18 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
           </div>
         )}
       </div>
+      </ErrorBoundary>
 
       {/* ── Your plan: savings · goals · major expenses ── */}
-      <PlanCard onNavigate={onNavigate} />
+      <ErrorBoundary name="Your plan">
+        <PlanCard onNavigate={onNavigate} />
+      </ErrorBoundary>
 
       {/* ── Lower row ── */}
       <div className="ws-lower-grid stagger-fade" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
 
         {/* Financial Health — global */}
+        <ErrorBoundary name="Financial health">
         <div className="ws-panel">
           <div className="ws-panel-header">
             <Activity size={14} style={{ color: healthColor }} />
@@ -700,6 +706,7 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
             <div style={{ fontSize: '0.875rem', fontWeight: 700, color: healthColor }}>{healthLabel}</div>
           </div>
         </div>
+        </ErrorBoundary>
 
         {/* Operating margin — income − regular expenses, global */}
         <div className="ws-panel">

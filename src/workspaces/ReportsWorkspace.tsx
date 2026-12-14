@@ -41,7 +41,7 @@ const RANGE_OPTIONS: { value: ReportRange; label: string }[] = [
   { value: 'custom', label: 'Custom range' },
 ];
 
-export default function ReportsWorkspace() {
+export default function ReportsWorkspace({ initialFormat }: { /** Test/SSR hook: seed the export format. */ initialFormat?: 'csv' | 'pdf' | 'excel' } = {}) {
   const {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity, excludedCategoryIds,
@@ -57,7 +57,7 @@ export default function ReportsWorkspace() {
   const [range, setRange]           = useState<ReportRange>('period');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo]     = useState('');
-  const [format, setFormat]         = useState<'csv' | 'pdf' | 'excel'>('csv');
+  const [format, setFormat]         = useState<'csv' | 'pdf' | 'excel'>(initialFormat ?? 'csv');
   const [generating, setGenerating] = useState(false);
   const [reportError, setReportError] = useState('');
 

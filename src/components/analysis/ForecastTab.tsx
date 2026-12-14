@@ -79,7 +79,7 @@ function ThisMonthProjection() {
           <Activity size={16} />
         </div>
         <div>
-          <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--text-800)' }}>This month's projection — {selectedMonthLabel}</div>
+          <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--text-800)' }}>This month&rsquo;s projection — {selectedMonthLabel}</div>
           <div style={{ fontSize: '0.75rem', color: prediction.riskLevel === 'high' ? 'var(--danger-text)' : prediction.riskLevel === 'medium' ? 'var(--warning-text)' : 'var(--success-text)', fontWeight: 600 }}>
             Risk: {prediction.riskLevel.charAt(0).toUpperCase() + prediction.riskLevel.slice(1)} · {prediction.riskReason}
           </div>

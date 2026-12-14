@@ -9,6 +9,8 @@ import {
   CalendarRange, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useBudgetStore } from '@/store/budgetStore';
+import Tabs, { TabPanel } from '@/components/Tabs';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
 import { useFinancialHealth } from '@/hooks/useFinancialHealth';
 import { useMajorExpenses } from '@/hooks/useMajorExpenses';
@@ -229,7 +231,12 @@ function InsightModal({ card, onClose }: { card: AIInsightCard; onClose: () => v
 // Main workspace
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function InsightsWorkspace() {
+export default function InsightsWorkspace({ initialTab, initialScope, initialYearlyTab }: {
+  /** Test/SSR hooks: seed the internal tab/scope state. */
+  initialTab?: 'insights' | 'behavior';
+  initialScope?: 'monthly' | 'yearly';
+  initialYearlyTab?: 'insights' | 'breakdown';
+} = {}) {
   const {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity,
@@ -253,12 +260,12 @@ export default function InsightsWorkspace() {
   const [showAllInsights,  setShowAllInsights]  = useState(false);
   const [showCityComp,     setShowCityComp]     = useState(false);
   const [showHealthDrilldown, setShowHealthDrilldown] = useState(false);
-  const [activeTab,        setActiveTab]        = useState<'insights' | 'behavior'>('insights');
-  const [yearlyTab,        setYearlyTab]        = useState<'insights' | 'breakdown'>('insights');
+  const [activeTab,        setActiveTab]        = useState<'insights' | 'behavior'>(initialTab ?? 'insights');
+  const [yearlyTab,        setYearlyTab]        = useState<'insights' | 'breakdown'>(initialYearlyTab ?? 'insights');
   const [modalCard,        setModalCard]        = useState<AIInsightCard | null>(null);
 
   // ── Scope toggle: Monthly vs Yearly ────────────────────────────────────────
-  const [scope, setScope] = useState<'monthly' | 'yearly'>('monthly');
+  const [scope, setScope] = useState<'monthly' | 'yearly'>(initialScope ?? 'monthly');
   const [yearlyYear, setYearlyYear] = useState(selectedYear);
 
   // Available years from data
@@ -651,28 +658,22 @@ export default function InsightsWorkspace() {
       {/* ══════════════════════════════════════════════════════════════════════
           TAB NAVIGATION
       ══════════════════════════════════════════════════════════════════════ */}
-      <div className="ws-tab-bar" style={{ marginBottom: 16 }}>
-        {([
-          { key: 'insights',  label: 'Smart Insights', Icon: Zap },
-          { key: 'behavior',  label: 'Behavior', Icon: Target },
-        ] as { key: typeof activeTab; label: string; Icon: React.ElementType }[]).map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`ws-tab${activeTab === tab.key ? ' active' : ''}`}
-            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-          >
-            <tab.Icon size={12} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel="Insights sections"
+        style={{ marginBottom: 16 }}
+        active={activeTab}
+        onChange={id => setActiveTab(id as typeof activeTab)}
+        tabs={[
+          { id: 'insights',  label: 'Smart Insights', Icon: Zap },
+          { id: 'behavior',  label: 'Behavior', Icon: Target },
+        ]}
+      />
 
       {/* ══════════════════════════════════════════════════════════════════════
           TAB: SMART INSIGHTS
       ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'insights' && (
-        <div>
+        <TabPanel tabId="insights"><ErrorBoundary name="Smart insights"><div>
           {/* Insight cards grid */}
           <div className="ai-insights-grid">
             {visibleInsights.map(card => (
@@ -745,14 +746,14 @@ export default function InsightsWorkspace() {
               ))}
             </div>
           )}
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════
           TAB: BEHAVIOR
       ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'behavior' && (
-        <div>
+        <TabPanel tabId="behavior"><ErrorBoundary name="Behavior"><div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
 
             {/* Weekday vs Weekend */}
@@ -882,7 +883,7 @@ export default function InsightsWorkspace() {
             </div>
           )}
 
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       </>)}
@@ -941,26 +942,20 @@ export default function InsightsWorkspace() {
       </div>
 
       {/* ── YEARLY TAB NAV ── */}
-      <div className="ws-tab-bar" style={{ marginBottom: 16 }}>
-        {([
-          { key: 'insights',  label: 'Yearly Insights', Icon: Zap },
-          { key: 'breakdown', label: 'Monthly Breakdown', Icon: BarChart2 },
-        ] as { key: typeof yearlyTab; label: string; Icon: React.ElementType }[]).map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setYearlyTab(tab.key)}
-            className={`ws-tab${yearlyTab === tab.key ? ' active' : ''}`}
-            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-          >
-            <tab.Icon size={12} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel="Yearly insights sections"
+        style={{ marginBottom: 16 }}
+        active={yearlyTab}
+        onChange={id => setYearlyTab(id as typeof yearlyTab)}
+        tabs={[
+          { id: 'insights',  label: 'Yearly Insights', Icon: Zap },
+          { id: 'breakdown', label: 'Monthly Breakdown', Icon: BarChart2 },
+        ]}
+      />
 
       {/* ── TAB: YEARLY INSIGHTS ── */}
       {yearlyTab === 'insights' && (
-        <div>
+        <TabPanel tabId="insights"><ErrorBoundary name="Yearly insights"><div>
           <div className="ai-insights-grid">
             {yearlyVisibleInsights.map(card => (
               <InsightCardFull key={card.id} card={card} onOpenModal={setModalCard} />
@@ -975,12 +970,12 @@ export default function InsightsWorkspace() {
               {showAllInsights ? 'Show less' : `Show ${yearlyInsightCards.length - 4} more`}
             </button>
           )}
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       {/* ── TAB: MONTHLY BREAKDOWN (12-month chart + category table) ── */}
       {yearlyTab === 'breakdown' && (
-        <div>
+        <TabPanel tabId="breakdown"><ErrorBoundary name="Monthly breakdown"><div>
           {/* 12-month bar chart */}
           <div className="panel" style={{ marginBottom: 16 }}>
             <div style={{ padding: '14px 18px 12px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1125,7 +1120,7 @@ export default function InsightsWorkspace() {
               )}
             </div>
           )}
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       </>)}
@@ -1136,7 +1131,11 @@ export default function InsightsWorkspace() {
       {/* ══════════════════════════════════════════════════════════════════════
           INSIGHT DETAIL MODAL
       ══════════════════════════════════════════════════════════════════════ */}
-      {modalCard && <InsightModal card={modalCard} onClose={() => setModalCard(null)} />}
+      {modalCard && (
+        <ErrorBoundary name="Insight detail">
+          <InsightModal card={modalCard} onClose={() => setModalCard(null)} />
+        </ErrorBoundary>
+      )}
 
     </div>
   );

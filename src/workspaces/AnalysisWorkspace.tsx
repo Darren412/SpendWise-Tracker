@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import YearlySummary from '@/components/YearlySummary';
 import Tabs, { TabPanel } from '@/components/Tabs';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import ThisMonthTab from '@/components/analysis/ThisMonthTab';
 import TrendsTab from '@/components/analysis/TrendsTab';
 import CompareTab from '@/components/analysis/CompareTab';
@@ -112,19 +113,19 @@ export default function AnalysisWorkspace({ initialTab }: { initialTab?: string 
       />
 
       {tab === 'this-month' && (
-        <TabPanel tabId="this-month"><ThisMonthTab /></TabPanel>
+        <TabPanel tabId="this-month"><ErrorBoundary name="This month"><ThisMonthTab /></ErrorBoundary></TabPanel>
       )}
       {tab === 'trends' && (
-        <TabPanel tabId="trends"><TrendsTab series={series} catTrends={catTrends} months={months} currency={currency} /></TabPanel>
+        <TabPanel tabId="trends"><ErrorBoundary name="Trends"><TrendsTab series={series} catTrends={catTrends} months={months} currency={currency} /></ErrorBoundary></TabPanel>
       )}
       {tab === 'yearly' && (
-        <TabPanel tabId="yearly"><YearlySummary /></TabPanel>
+        <TabPanel tabId="yearly"><ErrorBoundary name="Yearly summary"><YearlySummary /></ErrorBoundary></TabPanel>
       )}
       {tab === 'compare' && (
-        <TabPanel tabId="compare"><CompareTab comparePool={comparePool} selected={selected} onToggle={toggleCompare} currency={currency} /></TabPanel>
+        <TabPanel tabId="compare"><ErrorBoundary name="Compare"><CompareTab comparePool={comparePool} selected={selected} onToggle={toggleCompare} currency={currency} /></ErrorBoundary></TabPanel>
       )}
       {tab === 'forecast' && (
-        <TabPanel tabId="forecast"><ForecastTab series={series} currency={currency} /></TabPanel>
+        <TabPanel tabId="forecast"><ErrorBoundary name="Forecast"><ForecastTab series={series} currency={currency} /></ErrorBoundary></TabPanel>
       )}
     </div>
   );

@@ -17,11 +17,11 @@ type PlanTab = 'savings' | 'goals' | 'major';
  * Default tab: Savings when opportunities exist, else Goals when any are
  * active, else Major expenses when any occurred this period, else Savings.
  */
-export default function PlanCard({ onNavigate }: { onNavigate: (workspace: string, subTab?: string) => void }) {
+export default function PlanCard({ onNavigate, initialTab }: { onNavigate: (workspace: string, subTab?: string) => void; /** Test/SSR hook: seed the active tab. */ initialTab?: PlanTab }) {
   const { goals } = useBudgetStore();
   const analysis = useSavingsAnalysis(3);
   const { usageThisPeriod } = useMajorExpenses();
-  const [tab, setTab] = useState<PlanTab | null>(null);
+  const [tab, setTab] = useState<PlanTab | null>(initialTab ?? null);
 
   const hasOpportunities = analysis.status === 'ok' && analysis.potentialMonthly > 0;
   const hasActiveGoals = goals.some(g => !g.archived && !(g.targetAmount > 0 && g.savedAmount >= g.targetAmount));

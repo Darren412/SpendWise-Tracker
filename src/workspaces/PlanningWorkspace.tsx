@@ -15,6 +15,8 @@ import GoalForm from '@/components/goals/GoalForm';
 import SavingsTab from '@/components/savings/SavingsTab';
 import MajorExpensesTab from '@/components/major/MajorExpensesTab';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
+import Tabs, { TabPanel } from '@/components/Tabs';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { Landmark } from 'lucide-react';
 
 type Tab = 'save' | 'major' | 'goals' | 'budgets';
@@ -126,29 +128,32 @@ export default function PlanningWorkspace({ initialTab, onNavigate }: { initialT
           <h1 className="ws-title">Planning</h1>
           <p className="ws-subtitle">Spend optimization, savings goals, budgets and alerts</p>
         </div>
-        <div className="ws-tab-bar" role="group" aria-label="Planning sections">
-          {([
+        <Tabs
+          ariaLabel="Planning sections"
+          active={tab}
+          onChange={id => setTab(id as Tab)}
+          tabs={[
             { id: 'save', label: 'Where Can I Save?', Icon: Sparkles },
             { id: 'major', label: 'Major Expenses', Icon: Landmark },
             { id: 'goals', label: 'Savings Goals', Icon: PiggyBank },
             { id: 'budgets', label: 'Budgets & Alerts', Icon: Bell },
-          ] as const).map(({ id, label, Icon }) => (
-            <button key={id} className={`ws-tab${tab === id ? ' active' : ''}`} onClick={() => setTab(id)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Icon size={13} /> {label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </div>
 
       {/* ══════════ TAB: WHERE CAN I SAVE? ══════════ */}
-      {tab === 'save' && <SavingsTab />}
+      {tab === 'save' && (
+        <TabPanel tabId="save"><ErrorBoundary name="Savings"><SavingsTab /></ErrorBoundary></TabPanel>
+      )}
 
       {/* ══════════ TAB: MAJOR EXPENSES ══════════ */}
-      {tab === 'major' && <MajorExpensesTab onNavigate={onNavigate} />}
+      {tab === 'major' && (
+        <TabPanel tabId="major"><ErrorBoundary name="Major expenses"><MajorExpensesTab onNavigate={onNavigate} /></ErrorBoundary></TabPanel>
+      )}
 
       {/* ══════════ TAB: SAVINGS GOALS ══════════ */}
       {tab === 'goals' && (
-        <>
+        <TabPanel tabId="goals"><ErrorBoundary name="Savings goals"><>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-400)' }}>
               {activeCount} active goal{activeCount !== 1 ? 's' : ''}
@@ -198,12 +203,12 @@ export default function PlanningWorkspace({ initialTab, onNavigate }: { initialT
               ))}
             </div>
           )}
-        </>
+        </></ErrorBoundary></TabPanel>
       )}
 
       {/* ══════════ TAB: BUDGETS & ALERTS ══════════ */}
       {tab === 'budgets' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <TabPanel tabId="budgets"><ErrorBoundary name="Budgets & alerts"><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
 
           {/* Overall monthly budget */}
           <div className="panel" style={{ padding: '18px 20px' }}>
@@ -358,11 +363,12 @@ export default function PlanningWorkspace({ initialTab, onNavigate }: { initialT
               </div>
             )}
           </div>
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       {/* Create / edit goal modal */}
       {formGoal && (
+        <ErrorBoundary name="Goal form">
         <div className="sw-overlay" onClick={e => { if (e.target === e.currentTarget) setFormGoal(null); }}>
           <div className="sw-modal-box" role="dialog" aria-modal="true" aria-label={formGoal === 'new' ? 'New savings goal' : 'Edit savings goal'}>
             <div style={{ padding: '20px 24px 24px' }}>
@@ -395,10 +401,12 @@ export default function PlanningWorkspace({ initialTab, onNavigate }: { initialT
             </div>
           </div>
         </div>
+        </ErrorBoundary>
       )}
 
       {/* Delete confirmation */}
       {deleteTarget && (
+        <ErrorBoundary name="Delete goal">
         <div className="sw-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteTarget(null); }}>
           <div className="sw-modal-box" role="dialog" aria-modal="true" aria-label="Delete savings goal" style={{ maxWidth: 400 }}>
             <div style={{ padding: '20px 24px 24px' }}>
@@ -434,6 +442,7 @@ export default function PlanningWorkspace({ initialTab, onNavigate }: { initialT
             </div>
           </div>
         </div>
+        </ErrorBoundary>
       )}
     </div>
   );
