@@ -9,6 +9,7 @@
 import { Expense, Income, Category } from '@/types';
 import { getFinancialMonthRange, CycleLike } from './financialCycle';
 import { fundingParts } from '@/lib/funding';
+import type { FinancialHealth } from '@/lib/healthScore';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -30,19 +31,6 @@ export interface AIInsightCard {
   actionHint?: string;
 }
 
-export interface HealthScore {
-  total: number;                 // 0–100
-  breakdown: {
-    savings: number;             // 0–25
-    discipline: number;          // 0–25
-    volatility: number;          // 0–25
-    consistency: number;         // 0–25
-  };
-  grade: 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D' | 'F';
-  label: string;                 // "Excellent", "Good", ...
-  color: string;
-  explanation: string[];         // bullet list of score drivers
-}
 
 export interface MonthSummary {
   month: string;                 // "03"
@@ -383,86 +371,6 @@ export function buildPrediction(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 6. Financial health score
-// ─────────────────────────────────────────────────────────────────────────────
-
-export function computeHealthScore(
-  totalExpenses: number,
-  totalIncome: number,
-  monthHistory: MonthSummary[],
-  catBreakdown: CategoryTrend[],
-  recurringItems: RecurringItem[],
-): HealthScore {
-  const explanation: string[] = [];
-
-  // ── Savings score (0-25) ──────────────────────────────────────────────────
-  const savingsRate = totalIncome > 0 ? (totalIncome - totalExpenses) / totalIncome : 0;
-  let savingsScore = 0;
-  if (savingsRate >= 0.30)      { savingsScore = 25; explanation.push('Excellent savings rate (30%+)'); }
-  else if (savingsRate >= 0.20) { savingsScore = 20; explanation.push('Good savings rate (20–30%)'); }
-  else if (savingsRate >= 0.10) { savingsScore = 13; explanation.push('Moderate savings rate (10–20%)'); }
-  else if (savingsRate >= 0)    { savingsScore = 6;  explanation.push('Low savings rate (0–10%)'); }
-  else                          { savingsScore = 0;  explanation.push('Overspending — spending exceeds income'); }
-
-  // ── Spending discipline (0-25) — category concentration ──────────────────
-  let disciplineScore = 25;
-  if (catBreakdown.length > 0 && totalExpenses > 0) {
-    const topCatPct = catBreakdown[0].currSpent / totalExpenses;
-    if (topCatPct > 0.60)      { disciplineScore = 5;  explanation.push(`Heavy concentration: ${catBreakdown[0].name} = ${Math.round(topCatPct*100)}% of spend`); }
-    else if (topCatPct > 0.45) { disciplineScore = 12; explanation.push(`High concentration in ${catBreakdown[0].name} (${Math.round(topCatPct*100)}%)`); }
-    else if (topCatPct > 0.30) { disciplineScore = 18; explanation.push(`Moderate spread across categories`); }
-    else                       { disciplineScore = 25; explanation.push(`Well-diversified spending across categories`); }
-  }
-
-  // ── Expense volatility (0-25) — month-over-month stability ───────────────
-  const expHistory = monthHistory.filter(m => m.expenses > 0).map(m => m.expenses);
-  let volatilityScore = 25;
-  if (expHistory.length >= 3) {
-    const cv = stdDev(expHistory) / mean(expHistory); // coefficient of variation
-    if (cv > 0.4)      { volatilityScore = 5;  explanation.push('High spending volatility month-to-month'); }
-    else if (cv > 0.2) { volatilityScore = 15; explanation.push('Moderate month-to-month fluctuation'); }
-    else               { volatilityScore = 25; explanation.push('Stable, consistent spending pattern'); }
-  } else {
-    volatilityScore = 15;
-    explanation.push('Not enough history to assess volatility');
-  }
-
-  // ── Recurring burden (0-25) — recurring as % of income ───────────────────
-  const recurringTotal = recurringItems.reduce((s, r) => s + r.monthlyImpact, 0);
-  const recurringBurden = totalIncome > 0 ? recurringTotal / totalIncome : 0;
-  let consistencyScore = 25;
-  if (recurringBurden > 0.60)      { consistencyScore = 5;  explanation.push(`High recurring burden (${Math.round(recurringBurden*100)}% of income)`); }
-  else if (recurringBurden > 0.40) { consistencyScore = 13; explanation.push(`Moderate recurring commitments (${Math.round(recurringBurden*100)}% of income)`); }
-  else if (recurringBurden > 0)    { consistencyScore = 22; explanation.push(`Manageable recurring expenses`); }
-  else                             { consistencyScore = 25; explanation.push(`No significant recurring burden detected`); }
-
-  const total = Math.round(savingsScore + disciplineScore + volatilityScore + consistencyScore);
-
-  let grade: HealthScore['grade'] = 'F';
-  let label = 'Critical';
-  let color = '#ef4444';
-  if (total >= 92)      { grade = 'A+'; label = 'Exceptional';  color = '#059669'; }
-  else if (total >= 80) { grade = 'A';  label = 'Excellent';    color = '#16a34a'; }
-  else if (total >= 70) { grade = 'B+'; label = 'Very Good';    color = '#22c55e'; }
-  else if (total >= 60) { grade = 'B';  label = 'Good';         color = '#84cc16'; }
-  else if (total >= 50) { grade = 'C+'; label = 'Fair';         color = '#eab308'; }
-  else if (total >= 40) { grade = 'C';  label = 'Needs Work';   color = '#f59e0b'; }
-  else if (total >= 25) { grade = 'D';  label = 'Poor';         color = '#f97316'; }
-  else                  { grade = 'F';  label = 'Critical';     color = '#ef4444'; }
-
-  return {
-    total,
-    breakdown: {
-      savings:     savingsScore,
-      discipline:  disciplineScore,
-      volatility:  volatilityScore,
-      consistency: consistencyScore,
-    },
-    grade, label, color, explanation,
-  };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // 7. Behavioral analysis
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -545,7 +453,7 @@ export function buildNarrativeSummary(
   totalIncome: number,
   catTrends: CategoryTrend[],
   prediction: PredictionData,
-  healthScore: HealthScore,
+  healthScore: FinancialHealth,
   sym: string,
 ): string[] {
   const lines: string[] = [];
@@ -801,7 +709,7 @@ interface ChatContext {
   recurringItems: RecurringItem[];
   cityComparison: CityComparison;
   behaviorProfile: BehaviorProfile;
-  healthScore: HealthScore;
+  healthScore: FinancialHealth;
   sym: string;
   /** Optional existing-balance context — answers balance/major-expense questions */
   availableBalance?: number | null;
@@ -900,7 +808,7 @@ export function processChat(input: string, ctx: ChatContext): string {
   // ── Health score ──────────────────────────────────────────────────────────
   if (q.includes('health') || q.includes('score') || q.includes('rating') || q.includes('grade')) {
     const h = ctx.healthScore;
-    return `Your financial health score is **${h.total}/100 (${h.grade} — ${h.label})**.\n\nBreakdown:\n• Savings: ${h.breakdown.savings}/25\n• Spending Discipline: ${h.breakdown.discipline}/25\n• Volatility: ${h.breakdown.volatility}/25\n• Recurring Burden: ${h.breakdown.consistency}/25\n\n${h.explanation.join('\n• ')}`;
+    return `Your financial health score is **${h.total}/100 (${h.grade} — ${h.label})**.\n\nBreakdown:\n${h.components.map(c => `• ${c.label}: ${c.score}/${c.max}`).join('\n')}\n\n• ${h.components.map(c => c.explanation).join('\n• ')}`;
   }
 
   // ── Biggest expense ───────────────────────────────────────────────────────

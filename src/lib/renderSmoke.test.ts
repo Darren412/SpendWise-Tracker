@@ -87,8 +87,7 @@ async function loadMods() {
   const [
     { default: OverviewWorkspace },
     { default: TransactionsWorkspace },
-    { default: AnalyticsWorkspace },
-    { default: TrendsWorkspace },
+    { default: AnalysisWorkspace },
     { default: InsightsWorkspace },
     { default: PlanningWorkspace },
     { default: ReportsWorkspace },
@@ -96,11 +95,11 @@ async function loadMods() {
     { default: FinancialCycleSettings },
     { default: TopToolbar },
     { default: YearlySummary },
+    { default: PlanCard },
   ] = await Promise.all([
     import('@/workspaces/OverviewWorkspace'),
     import('@/workspaces/TransactionsWorkspace'),
-    import('@/workspaces/AnalyticsWorkspace'),
-    import('@/workspaces/TrendsWorkspace'),
+    import('@/workspaces/AnalysisWorkspace'),
     import('@/workspaces/InsightsWorkspace'),
     import('@/workspaces/PlanningWorkspace'),
     import('@/workspaces/ReportsWorkspace'),
@@ -108,25 +107,39 @@ async function loadMods() {
     import('@/components/FinancialCycleSettings'),
     import('@/components/TopToolbar'),
     import('@/components/YearlySummary'),
+    import('@/components/PlanCard'),
   ]);
-  return { OverviewWorkspace, TransactionsWorkspace, AnalyticsWorkspace, TrendsWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary };
+  return { OverviewWorkspace, TransactionsWorkspace, AnalysisWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary, PlanCard };
 }
 
 function renderAll() {
-  const { OverviewWorkspace, TransactionsWorkspace, AnalyticsWorkspace, TrendsWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary } = mods;
+  const { OverviewWorkspace, TransactionsWorkspace, AnalysisWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary, PlanCard } = mods;
+  // Defaulted destructured props defeat createElement's generic inference — widen to a loose component type.
+  type C = React.ComponentType<Record<string, unknown>>;
   const noop = () => {};
   const cases: [string, ReturnType<typeof createElement>][] = [
     ['Overview', createElement(OverviewWorkspace, { onNavigate: noop })],
     ['Transactions', createElement(TransactionsWorkspace, { onAddExpense: noop, onAddIncome: noop })],
     ['Transactions funding=balance deep-link', createElement(TransactionsWorkspace, { onAddExpense: noop, onAddIncome: noop, initialFunding: 'balance' })],
-    ['Analytics', createElement(AnalyticsWorkspace)],
-    ['Trends', createElement(TrendsWorkspace)],
+    ['Analysis/this-month', createElement(AnalysisWorkspace, { initialTab: 'this-month' })],
+    ['Analysis/trends', createElement(AnalysisWorkspace, { initialTab: 'trends' })],
+    ['Analysis/yearly', createElement(AnalysisWorkspace, { initialTab: 'yearly' })],
+    ['Analysis/compare', createElement(AnalysisWorkspace, { initialTab: 'compare' })],
+    ['Analysis/forecast', createElement(AnalysisWorkspace, { initialTab: 'forecast' })],
     ['Insights', createElement(InsightsWorkspace)],
+    ['Insights/behavior', createElement(InsightsWorkspace as C, { initialTab: 'behavior' })],
+    ['Insights/yearly insights', createElement(InsightsWorkspace as C, { initialScope: 'yearly', initialYearlyTab: 'insights' })],
+    ['Insights/yearly breakdown', createElement(InsightsWorkspace as C, { initialScope: 'yearly', initialYearlyTab: 'breakdown' })],
     ['Planning/save', createElement(PlanningWorkspace, { initialTab: 'save' })],
     ['Planning/major', createElement(PlanningWorkspace, { initialTab: 'major' })],
     ['Planning/goals', createElement(PlanningWorkspace, { initialTab: 'goals' })],
     ['Planning/budgets', createElement(PlanningWorkspace, { initialTab: 'budgets' })],
     ['Reports', createElement(ReportsWorkspace)],
+    ['Reports/pdf', createElement(ReportsWorkspace as C, { initialFormat: 'pdf' })],
+    ['Reports/excel', createElement(ReportsWorkspace as C, { initialFormat: 'excel' })],
+    ['PlanCard/savings', createElement(PlanCard, { onNavigate: noop, initialTab: 'savings' })],
+    ['PlanCard/goals', createElement(PlanCard, { onNavigate: noop, initialTab: 'goals' })],
+    ['PlanCard/major', createElement(PlanCard, { onNavigate: noop, initialTab: 'major' })],
     ['Settings', createElement(SettingsWorkspace)],
     ['FinancialCycleSettings open', createElement(FinancialCycleSettings, { defaultOpen: true })],
     ['TopToolbar', createElement(TopToolbar)],
@@ -180,5 +193,31 @@ describe('workspace SSR render smoke — no throw', () => {
     });
     const failures = renderAll();
     expect(failures).toEqual([]);
+  });
+});
+
+// ErrorBoundary fallback — SSR renderToString can't trigger componentDidCatch,
+// so drive getDerivedStateFromError + render() directly.
+describe('ErrorBoundary', () => {
+  it('getDerivedStateFromError flags hasError and the fallback renders', async () => {
+    const { default: ErrorBoundary } = await import('@/components/ErrorBoundary');
+    expect(ErrorBoundary.getDerivedStateFromError()).toEqual({ hasError: true });
+
+    const b = new ErrorBoundary({ name: 'Budget tracker', children: null });
+    b.state = { hasError: true };
+    const html = renderToString(createElement('div', null, b.render() as React.ReactNode));
+    expect(html).toContain('Something went wrong in');
+    expect(html).toContain('Budget tracker');
+    expect(html).toContain('Your data is safe');
+    expect(html).toContain('Try again');
+    expect(html).toContain('Reload app');
+  });
+
+  it('passes children through when healthy', async () => {
+    const { default: ErrorBoundary } = await import('@/components/ErrorBoundary');
+    const html = renderToString(
+      createElement(ErrorBoundary, { name: 'X' }, createElement('span', null, 'child ok')),
+    );
+    expect(html).toContain('child ok');
   });
 });

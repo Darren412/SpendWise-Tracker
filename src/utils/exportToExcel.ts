@@ -9,6 +9,7 @@ export type ExportFilter =
   | { scope: 'month'; month: string; year: number }
   | { scope: 'day'; date: string }
   | { scope: 'year'; year: number }
+  | { scope: 'range'; from: string; to: string; label: string }
   | { scope: 'all' };
 
 const MONTH_NAMES = [
@@ -271,6 +272,21 @@ export function exportToExcel(
     XLSX.utils.book_append_sheet(wb, buildIncomeSheet(fi, String(year), sym), 'Income');
     XLSX.utils.book_append_sheet(wb, buildYearlySummary(expenses, income, year, sym), 'Monthly Breakdown');
 
+  } else if (filter.scope === 'range') {
+    // Calendar-date range (e.g. a custom report range). Rows are filtered by
+    // date; the caller may pre-filter the arrays (city / excluded categories).
+    const { from, to, label } = filter;
+    filename = `Spendwise_${from}_to_${to}`;
+
+    const fe = expenses.filter(e => e.date >= from && e.date <= to)
+                       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const fi = income.filter(i => i.date >= from && i.date <= to)
+                     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    XLSX.utils.book_append_sheet(wb, buildExpenseSheet(fe, categories, label, sym), 'Expenses');
+    XLSX.utils.book_append_sheet(wb, buildIncomeSheet(fi, label, sym), 'Income');
+    XLSX.utils.book_append_sheet(wb, buildMonthlySummary(fe, fi, categories, label, sym), 'Summary');
+
   } else {
     // all
     filename = 'Spendwise_All_Data';
@@ -281,6 +297,50 @@ export function exportToExcel(
     XLSX.utils.book_append_sheet(wb, buildIncomeSheet(fi, 'All Data', sym), 'Income');
     XLSX.utils.book_append_sheet(wb, buildAllDataSummary(expenses, income, sym), 'Yearly Breakdown');
   }
+
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  saveAs(blob, `${filename}.xlsx`);
+}
+
+/**
+ * Generic report dataset → single-sheet workbook (title row, header row,
+ * data rows, optional totals row). Used for report types whose Excel output
+ * is the dataset itself (e.g. Monthly summary).
+ */
+export function exportDatasetToExcel(
+  dataset: {
+    columns: { key: string; header: string }[];
+    rows: Record<string, unknown>[];
+    totals?: Record<string, unknown>;
+  },
+  title: string,
+  filename: string,
+) {
+  const wb = XLSX.utils.book_new();
+
+  const rows: AnyRow[] = [
+    Object.fromEntries([[dataset.columns[0]?.key ?? 'col', title]]),
+    {},
+    Object.fromEntries(dataset.columns.map(c => [c.key, c.header])),
+    ...dataset.rows.map(r =>
+      Object.fromEntries(dataset.columns.map(c => {
+        const v = r[c.key];
+        const cell: string | number = typeof v === 'string' ? safeCell(v) : typeof v === 'number' ? v : '';
+        return [c.key, cell];
+      }))),
+  ];
+  if (dataset.totals) {
+    rows.push(Object.fromEntries(dataset.columns.map(c => {
+      const v = dataset.totals![c.key];
+      const cell: string | number = typeof v === 'string' ? safeCell(v) : typeof v === 'number' ? v : '';
+      return [c.key, cell];
+    })));
+  }
+
+  const ws = XLSX.utils.json_to_sheet(rows, { skipHeader: true });
+  ws['!cols'] = dataset.columns.map(c => ({ wch: Math.max(14, Math.min(32, c.header.length + 6)) }));
+  XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 28));
 
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

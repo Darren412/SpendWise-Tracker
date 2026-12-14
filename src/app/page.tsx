@@ -5,6 +5,7 @@ import LeftPane from '@/components/LeftPane';
 import MobileNav from '@/components/MobileNav';
 import TopToolbar from '@/components/TopToolbar';
 import AddTransactionModal from '@/components/AddTransactionModal';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import LoginPage from '@/components/LoginPage';
 import Toast from '@/components/Toast';
 import { useBudgetStore } from '@/store/budgetStore';
@@ -13,15 +14,16 @@ import { useBudgetAlerts } from '@/hooks/useBudgetAlerts';
 import { Loader2, WifiOff } from 'lucide-react';
 
 const OverviewWorkspace     = lazy(() => import('@/workspaces/OverviewWorkspace'));
-const AnalyticsWorkspace    = lazy(() => import('@/workspaces/AnalyticsWorkspace'));
-const TrendsWorkspace       = lazy(() => import('@/workspaces/TrendsWorkspace'));
+const AnalysisWorkspace     = lazy(() => import('@/workspaces/AnalysisWorkspace'));
 const PlanningWorkspace     = lazy(() => import('@/workspaces/PlanningWorkspace'));
 const TransactionsWorkspace = lazy(() => import('@/workspaces/TransactionsWorkspace'));
 const InsightsWorkspace     = lazy(() => import('@/workspaces/InsightsWorkspace'));
 const ReportsWorkspace      = lazy(() => import('@/workspaces/ReportsWorkspace'));
 const SettingsWorkspace     = lazy(() => import('@/workspaces/SettingsWorkspace'));
 
-type Workspace = 'overview' | 'analytics' | 'trends' | 'planning' | 'transactions' | 'insights' | 'reports' | 'settings';
+type Workspace = 'overview' | 'analysis' | 'planning' | 'transactions' | 'insights' | 'reports' | 'settings';
+const ANALYSIS_TABS = ['this-month', 'trends', 'yearly', 'compare', 'forecast'] as const;
+type AnalysisTab = typeof ANALYSIS_TABS[number];
 
 function WorkspaceSkeleton() {
   return (
@@ -71,6 +73,7 @@ export default function Home() {
   }, [authLoading, userId]);
 
   const [planningTab, setPlanningTab] = useState<'save' | 'major' | 'goals' | 'budgets' | undefined>(undefined);
+  const [analysisTab, setAnalysisTab] = useState<AnalysisTab | undefined>(undefined);
   const [txnFunding, setTxnFunding] = useState<'budget' | 'balance' | 'split' | undefined>(undefined);
 
   const handleWorkspaceChange = (id: string, subTab?: string) => {
@@ -78,7 +81,16 @@ export default function Home() {
     // existing-balance funding filter.
     const planTab = subTab === 'reserve' ? 'major' : subTab;
     const fund = subTab === 'reserve' ? 'balance' : subTab;
+    // Legacy workspace ids → Analysis workspace tabs.
+    if (id === 'analytics') { id = 'analysis'; subTab = 'this-month'; }
+    else if (id === 'trends') {
+      id = 'analysis';
+      subTab = subTab === 'yearly' || subTab === 'compare' || subTab === 'forecast' ? subTab : 'trends';
+    }
     setPlanningTab(id === 'planning' ? (planTab as 'save' | 'major' | 'goals' | 'budgets' | undefined) : undefined);
+    setAnalysisTab(id === 'analysis'
+      ? (ANALYSIS_TABS.includes(subTab as AnalysisTab) ? (subTab as AnalysisTab) : 'this-month')
+      : undefined);
     setTxnFunding(id === 'transactions'
       ? (['budget', 'balance', 'split'].includes(fund ?? '') ? (fund as 'budget' | 'balance' | 'split') : undefined)
       : undefined);
@@ -184,16 +196,17 @@ export default function Home() {
           {/* Workspace viewport */}
           <div className="sw-workspace-viewport">
             <div key={activeWorkspace} className="sw-workspace-fade">
+              <ErrorBoundary key={activeWorkspace} name={activeWorkspace === 'analysis' ? 'Analysis' : `${activeWorkspace.charAt(0).toUpperCase()}${activeWorkspace.slice(1)}`}>
               <Suspense fallback={<WorkspaceSkeleton />}>
                 {activeWorkspace === 'overview'     && <OverviewWorkspace     onNavigate={handleWorkspaceChange} />}
-                {activeWorkspace === 'analytics'    && <AnalyticsWorkspace    />}
-                {activeWorkspace === 'trends'       && <TrendsWorkspace       />}
+                {activeWorkspace === 'analysis'     && <AnalysisWorkspace     initialTab={analysisTab} />}
                 {activeWorkspace === 'planning'     && <PlanningWorkspace     initialTab={planningTab} onNavigate={handleWorkspaceChange} />}
                 {activeWorkspace === 'transactions' && <TransactionsWorkspace onAddExpense={() => setAddModal({ open: true, tab: 'expense' })} onAddIncome={() => setAddModal({ open: true, tab: 'income' })} initialFunding={txnFunding} />}
                 {activeWorkspace === 'insights'     && <InsightsWorkspace     />}
                 {activeWorkspace === 'reports'      && <ReportsWorkspace      />}
                 {activeWorkspace === 'settings'     && <SettingsWorkspace     />}
               </Suspense>
+              </ErrorBoundary>
             </div>
           </div>
 
@@ -201,11 +214,13 @@ export default function Home() {
       </div>
 
       {/* ── Add transaction modal ── */}
-      <AddTransactionModal
-        open={addModal.open}
-        defaultTab={addModal.tab}
-        onClose={() => setAddModal(v => ({ ...v, open: false }))}
-      />
+      <ErrorBoundary name="Add transaction">
+        <AddTransactionModal
+          open={addModal.open}
+          defaultTab={addModal.tab}
+          onClose={() => setAddModal(v => ({ ...v, open: false }))}
+        />
+      </ErrorBoundary>
 
       {/* Budget-alert toast (one-time per newly breached threshold) */}
       <Toast

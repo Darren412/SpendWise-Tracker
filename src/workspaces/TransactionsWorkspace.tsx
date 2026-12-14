@@ -13,6 +13,7 @@ import { getFinancialMonthRange, getFinancialPeriod, formatFinancialPeriodRange 
 import { applyTransactionFilters, countActiveFilters, describeFilters, EMPTY_FILTERS, TransactionFilters, TxnRow } from '@/lib/transactionFilters';
 import { toCSV } from '@/lib/export/csv';
 import { transactionsDataset, categorySpendingDataset } from '@/lib/export/datasets';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { downloadText } from '@/lib/export/download';
 import { buildReportHTML } from '@/lib/export/pdfReport';
 import { printHTML } from '@/lib/export/print';
@@ -1482,6 +1483,7 @@ export default function TransactionsWorkspace({ onAddExpense, onAddIncome, initi
       </>)}
 
       {editShortfall && (
+        <ErrorBoundary name="Balance shortfall">
         <BalanceShortfallDialog
           shortfall={editShortfall}
           currency={currency}
@@ -1489,6 +1491,7 @@ export default function TransactionsWorkspace({ onAddExpense, onAddIncome, initi
           onChange={() => setEditShortfall(null)}
           onCancel={() => setEditShortfall(null)}
         />
+        </ErrorBoundary>
       )}
     </div>
   );

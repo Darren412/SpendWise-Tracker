@@ -5,6 +5,7 @@ import { Plus, Pencil, Trash2, Pause, Play, Repeat, X } from 'lucide-react';
 import { useBudgetStore } from '@/store/budgetStore';
 import { RecurrenceFrequency, RecurringRule } from '@/types';
 import RecurringRuleForm from '@/components/RecurringRuleForm';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { nextOccurrence } from '@/lib/recurring';
 import { formatCurrency } from '@/utils/currency';
 import { todayLocalISO } from '@/utils/financialCycle';
@@ -198,6 +199,7 @@ export default function RecurringManager() {
 
       {/* Create / edit modal */}
       {formRule && (
+        <ErrorBoundary name="Recurring rule">
         <div className="sw-overlay" onClick={e => { if (e.target === e.currentTarget) setFormRule(null); }}>
           <div className="sw-modal-box" role="dialog" aria-modal="true" aria-label={formRule === 'new' ? 'New recurring rule' : 'Edit recurring rule'}>
             <div style={{ padding: '20px 24px 24px' }}>
@@ -230,10 +232,12 @@ export default function RecurringManager() {
             </div>
           </div>
         </div>
+        </ErrorBoundary>
       )}
 
       {/* Delete confirmation modal */}
       {deleteRule && (
+        <ErrorBoundary name="Delete recurring rule">
         <div className="sw-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteId(null); }}>
           <div className="sw-modal-box" role="dialog" aria-modal="true" aria-label="Delete recurring rule" style={{ maxWidth: 400 }}>
             <div style={{ padding: '20px 24px 24px' }}>
@@ -282,6 +286,7 @@ export default function RecurringManager() {
             </div>
           </div>
         </div>
+        </ErrorBoundary>
       )}
     </div>
   );

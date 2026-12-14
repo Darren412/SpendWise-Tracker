@@ -9,7 +9,10 @@ import {
   CalendarRange, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useBudgetStore } from '@/store/budgetStore';
+import Tabs, { TabPanel } from '@/components/Tabs';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
+import { useFinancialHealth } from '@/hooks/useFinancialHealth';
 import { useMajorExpenses } from '@/hooks/useMajorExpenses';
 import { fundingParts } from '@/lib/funding';
 import { currencySymbol } from '@/utils/currency';
@@ -20,7 +23,6 @@ import {
   detectRecurring,
   detectAnomalies,
   buildPrediction,
-  computeHealthScore,
   buildBehaviorProfile,
   buildCityComparison,
   buildNarrativeSummary,
@@ -229,7 +231,12 @@ function InsightModal({ card, onClose }: { card: AIInsightCard; onClose: () => v
 // Main workspace
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function InsightsWorkspace() {
+export default function InsightsWorkspace({ initialTab, initialScope, initialYearlyTab }: {
+  /** Test/SSR hooks: seed the internal tab/scope state. */
+  initialTab?: 'insights' | 'behavior';
+  initialScope?: 'monthly' | 'yearly';
+  initialYearlyTab?: 'insights' | 'breakdown';
+} = {}) {
   const {
     expenses, income, categories,
     selectedMonth, selectedYear, selectedCity,
@@ -253,11 +260,12 @@ export default function InsightsWorkspace() {
   const [showAllInsights,  setShowAllInsights]  = useState(false);
   const [showCityComp,     setShowCityComp]     = useState(false);
   const [showHealthDrilldown, setShowHealthDrilldown] = useState(false);
-  const [activeTab,        setActiveTab]        = useState<'insights' | 'trends' | 'forecast' | 'behavior'>('insights');
+  const [activeTab,        setActiveTab]        = useState<'insights' | 'behavior'>(initialTab ?? 'insights');
+  const [yearlyTab,        setYearlyTab]        = useState<'insights' | 'breakdown'>(initialYearlyTab ?? 'insights');
   const [modalCard,        setModalCard]        = useState<AIInsightCard | null>(null);
 
   // ── Scope toggle: Monthly vs Yearly ────────────────────────────────────────
-  const [scope, setScope] = useState<'monthly' | 'yearly'>('monthly');
+  const [scope, setScope] = useState<'monthly' | 'yearly'>(initialScope ?? 'monthly');
   const [yearlyYear, setYearlyYear] = useState(selectedYear);
 
   // Available years from data
@@ -313,7 +321,7 @@ export default function InsightsWorkspace() {
   const prediction    = useMemo(() => buildPrediction(periodExpenses, monthHistory, start, end, totalIncome), [periodExpenses, monthHistory, start, end, totalIncome]);
   const behaviorProfile = useMemo(() => buildBehaviorProfile(periodExpenses, categories), [periodExpenses, categories]);
   const cityComparison  = useMemo(() => buildCityComparison(periodExpenses, categories), [periodExpenses, categories]);
-  const healthScore   = useMemo(() => computeHealthScore(totalExpenses, totalIncome, monthHistory, catTrends, recurringItems), [totalExpenses, totalIncome, monthHistory, catTrends, recurringItems]);
+  const healthScore   = useFinancialHealth();
   const insightCards  = useMemo(() => {
     const cards = generateInsightCards(totalExpenses, totalIncome, savingsRate, catTrends, monthHistory, anomalies, prediction, recurringItems, sym);
     const majorCard = buildMajorExpenseInsight(actualPeriodExpenses, categories, sym);
@@ -510,12 +518,7 @@ export default function InsightsWorkspace() {
             <button onClick={() => setShowHealthDrilldown(false)} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-400)' }}><X size={14}/></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-            {[
-              { label: 'Savings',    score: healthScore.breakdown.savings,    max: 25, desc: 'Income saved this period' },
-              { label: 'Discipline', score: healthScore.breakdown.discipline, max: 25, desc: 'Spending consistency' },
-              { label: 'Stability',  score: healthScore.breakdown.volatility, max: 25, desc: 'Month-over-month variance' },
-              { label: 'Recurring',  score: healthScore.breakdown.consistency, max: 25, desc: 'Predictable payments' },
-            ].map(row => (
+            {healthScore.components.map(row => (
               <div key={row.label} style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-800)' }}>{row.label}</span>
@@ -524,16 +527,16 @@ export default function InsightsWorkspace() {
                 <div style={{ height: 6, background: 'var(--bg-muted)', borderRadius: 99, overflow: 'hidden', marginBottom: 6 }}>
                   <div style={{ height: '100%', width: `${(row.score / row.max) * 100}%`, background: `linear-gradient(90deg, ${healthScore.color}, ${healthScore.color}aa)`, borderRadius: 99, transition: 'width 0.6s ease' }} />
                 </div>
-                <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{row.desc}</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{row.description}</div>
               </div>
             ))}
           </div>
-          {healthScore.explanation.length > 0 && (
+          {healthScore.components.length > 0 && (
             <div style={{ marginTop: 14, padding: '12px 16px', borderRadius: 10, background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
-              {healthScore.explanation.map((line, i) => (
+              {healthScore.components.map((c, i) => (
                 <div key={i} style={{ fontSize: '0.8125rem', color: 'var(--text-600)', lineHeight: 1.6, display: 'flex', gap: 8, padding: '2px 0' }}>
                   <span style={{ color: healthScore.color, flexShrink: 0, fontWeight: 700 }}>•</span>
-                  <span>{line}</span>
+                  <span>{c.explanation}</span>
                 </div>
               ))}
             </div>
@@ -655,30 +658,22 @@ export default function InsightsWorkspace() {
       {/* ══════════════════════════════════════════════════════════════════════
           TAB NAVIGATION
       ══════════════════════════════════════════════════════════════════════ */}
-      <div className="ws-tab-bar" style={{ marginBottom: 16 }}>
-        {([
-          { key: 'insights',  label: 'Smart Insights', Icon: Zap },
-          { key: 'trends',    label: 'Trends & Categories', Icon: BarChart2 },
-          { key: 'forecast',  label: 'Forecast', Icon: Activity },
-          { key: 'behavior',  label: 'Behavior', Icon: Target },
-        ] as { key: typeof activeTab; label: string; Icon: React.ElementType }[]).map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`ws-tab${activeTab === tab.key ? ' active' : ''}`}
-            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-          >
-            <tab.Icon size={12} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel="Insights sections"
+        style={{ marginBottom: 16 }}
+        active={activeTab}
+        onChange={id => setActiveTab(id as typeof activeTab)}
+        tabs={[
+          { id: 'insights',  label: 'Smart Insights', Icon: Zap },
+          { id: 'behavior',  label: 'Behavior', Icon: Target },
+        ]}
+      />
 
       {/* ══════════════════════════════════════════════════════════════════════
           TAB: SMART INSIGHTS
       ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'insights' && (
-        <div>
+        <TabPanel tabId="insights"><ErrorBoundary name="Smart insights"><div>
           {/* Insight cards grid */}
           <div className="ai-insights-grid">
             {visibleInsights.map(card => (
@@ -751,273 +746,14 @@ export default function InsightsWorkspace() {
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB: TRENDS & CATEGORIES
-      ══════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'trends' && (
-        <div>
-          {/* 6-month bar chart */}
-          <div className="panel" style={{ marginBottom: 16 }}>
-            <div style={{ padding: '14px 18px 12px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <BarChart2 size={14} style={{ color: 'var(--brand-text)' }} />
-              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-800)' }}>6-Period Spending vs Income</span>
-            </div>
-            <div style={{ padding: '16px 18px 8px' }}>
-              {/* Legend */}
-              <div style={{ display: 'flex', gap: 16, marginBottom: 12 }}>
-                {[{ label: 'Expenses', color: 'var(--danger-text)' }, { label: 'Income', color: 'var(--success-text)' }].map(l => (
-                  <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.6875rem', fontWeight: 600, color: 'var(--text-500)' }}>
-                    <span style={{ width: 10, height: 10, borderRadius: 2, background: l.color, display: 'inline-block' }} />
-                    {l.label}
-                  </div>
-                ))}
-              </div>
-              {/* Bars */}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: 100 }}>
-                {monthHistory.map((m, i) => {
-                  const isLatest = i === monthHistory.length - 1;
-                  const maxVal = Math.max(...monthHistory.map(h => Math.max(h.expenses, h.income)), 1);
-                  const expH = m.expenses > 0 ? Math.max(6, Math.round((m.expenses / maxVal) * 88)) : 3;
-                  const incH = m.income > 0 ? Math.max(6, Math.round((m.income / maxVal) * 88)) : 3;
-                  return (
-                    <div key={m.label} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <div style={{ display: 'flex', gap: 2, alignItems: 'flex-end', width: '100%', justifyContent: 'center' }}>
-                        <div
-                          title={`Expenses: ${sym}${Math.round(m.expenses).toLocaleString('en-IN')}`}
-                          style={{ width: '42%', height: expH, background: isLatest ? '#ef4444' : '#fca5a5', borderRadius: '3px 3px 0 0', transition: 'height 0.4s ease', cursor: 'help' }}
-                        />
-                        <div
-                          title={`Income: ${sym}${Math.round(m.income).toLocaleString('en-IN')}`}
-                          style={{ width: '42%', height: incH, background: isLatest ? '#16a34a' : '#86efac', borderRadius: '3px 3px 0 0', transition: 'height 0.4s ease', cursor: 'help' }}
-                        />
-                      </div>
-                      <div style={{ fontSize: '0.625rem', fontWeight: isLatest ? 700 : 400, color: isLatest ? 'var(--brand-text)' : 'var(--text-400)', whiteSpace: 'nowrap' }}>{m.label}</div>
-                      {m.savings !== 0 && (
-                        <div style={{ fontSize: '0.5625rem', fontWeight: 700, color: m.savings >= 0 ? 'var(--success-text)' : 'var(--danger-text)' }}>
-                          {m.savings >= 0 ? '+' : '−'}{sym}{(Math.abs(m.savings)/1000).toFixed(0)}k
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Category trend table */}
-          <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ padding: '14px 18px 12px', background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <TrendingUp size={14} style={{ color: 'var(--brand-text)' }} />
-              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-800)' }}>Category Trends vs Last Period</span>
-            </div>
-
-            {catTrends.length === 0 ? (
-              <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-400)', fontSize: '0.875rem' }}>No category data this period</div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <div style={{ minWidth: 440 }}>
-                {/* Table header */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 80px 100px', padding: '8px 18px', background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-default)' }}>
-                  {['Category', 'This Period', 'Last Period', 'Change', 'Share'].map(h => (
-                    <span key={h} style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--text-400)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: h === 'Change' || h === 'Share' ? 'right' : 'left' }}>{h}</span>
-                  ))}
-                </div>
-                {catTrends.map(t => (
-                  <div key={t.catId} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 80px 100px', padding: '10px 18px', borderBottom: '1px solid var(--bg-muted)', alignItems: 'center' }}>
-                    {/* Category */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ width: 28, height: 28, borderRadius: 7, background: `${t.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>{t.icon}</div>
-                      <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-800)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</span>
-                    </div>
-                    {/* This period */}
-                    <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-800)', fontVariantNumeric: 'tabular-nums' }}>{sym}{Math.round(t.currSpent).toLocaleString('en-IN')}</span>
-                    {/* Last period */}
-                    <span style={{ fontSize: '0.8125rem', color: 'var(--text-500)', fontVariantNumeric: 'tabular-nums' }}>{t.prevSpent > 0 ? `${sym}${Math.round(t.prevSpent).toLocaleString('en-IN')}` : '—'}</span>
-                    {/* Change */}
-                    <div style={{ textAlign: 'right' }}>
-                      {t.prevSpent > 0 ? (
-                        <span style={{ fontSize: '0.75rem', fontWeight: 800, color: t.changePct > 0 ? 'var(--danger-text)' : t.changePct < 0 ? 'var(--success-text)' : 'var(--brand-text)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                          {t.changePct > 0 ? <ArrowUpRight size={11}/> : t.changePct < 0 ? <ArrowDownRight size={11}/> : <Minus size={11}/>}
-                          {t.changePct > 0 ? '+' : ''}{t.changePct}%
-                        </span>
-                      ) : <span style={{ fontSize: '0.75rem', color: 'var(--text-400)' }}>New</span>}
-                    </div>
-                    {/* Bar + pct */}
-                    <div style={{ paddingLeft: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <div style={{ flex: 1, height: 4, background: 'var(--bg-muted)', borderRadius: 99, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${t.pctOfTotal}%`, background: t.color, borderRadius: 99 }} />
-                        </div>
-                        <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-500)', minWidth: 28, textAlign: 'right' }}>{t.pctOfTotal}%</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* City comparison */}
-          {cityComparison.cities.length > 0 && (
-            <div className="panel" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
-              <div
-                style={{ padding: '14px 18px 12px', background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
-                onClick={() => setShowCityComp(v => !v)}
-              >
-                <span style={{ fontSize: '0.875rem' }}>📍</span>
-                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-800)' }}>City Spending Comparison</span>
-                <span style={{ marginLeft: 'auto', color: 'var(--text-400)' }}>{showCityComp ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}</span>
-              </div>
-              {showCityComp && cityComparison.cities.map(city => {
-                const d = cityComparison.perCity[city];
-                const pct = (periodExpenses.reduce((s, e) => s + e.amount, 0)) > 0 ?
-                  Math.round((d.total / periodExpenses.reduce((s, e) => s + e.amount, 0)) * 100) : 0;
-                return (
-                  <div key={city} style={{ padding: '12px 18px', borderBottom: '1px solid var(--bg-muted)', display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--brand-50)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>🏙️</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-800)' }}>{city}</div>
-                      <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)', marginTop: 1 }}>{d.txnCount} transactions · Top: {d.topCat}</div>
-                      <div style={{ marginTop: 5, height: 3, background: 'var(--bg-muted)', borderRadius: 99, overflow: 'hidden', width: '100%' }}>
-                        <div style={{ height: '100%', width: `${pct}%`, background: '#6366f1', borderRadius: 99 }} />
-                      </div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--text-800)', fontVariantNumeric: 'tabular-nums' }}>{sym}{Math.round(d.total).toLocaleString('en-IN')}</div>
-                      <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{pct}% of total</div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB: FORECAST
-      ══════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'forecast' && (
-        <div>
-          {/* Prediction banner */}
-          <div
-            className="ai-forecast-banner"
-            style={{
-              background: prediction.riskLevel === 'high' ? 'var(--red-50)' : prediction.riskLevel === 'medium' ? 'var(--amber-50)' : 'var(--green-50)',
-              borderColor: prediction.riskLevel === 'high' ? 'var(--red-200)' : prediction.riskLevel === 'medium' ? 'var(--amber-200)' : 'var(--green-200)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <div style={{
-                width: 36, height: 36, borderRadius: 10,
-                background: prediction.riskLevel === 'high' ? 'var(--red-100)' : prediction.riskLevel === 'medium' ? 'var(--amber-100)' : 'var(--green-100)',
-                color: prediction.riskLevel === 'high' ? 'var(--danger-text)' : prediction.riskLevel === 'medium' ? 'var(--warning-text)' : 'var(--success-text)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <Activity size={16} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--text-800)' }}>Spend Projection — {selectedMonthLabel}</div>
-                <div style={{ fontSize: '0.75rem', color: prediction.riskLevel === 'high' ? 'var(--danger-text)' : prediction.riskLevel === 'medium' ? 'var(--warning-text)' : 'var(--success-text)', fontWeight: 600 }}>
-                  Risk: {prediction.riskLevel.charAt(0).toUpperCase() + prediction.riskLevel.slice(1)} · {prediction.riskReason}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-              {[
-                { label: 'Spent So Far',      value: `${sym}${Math.round(periodExpenses.reduce((s,e)=>s+e.amount,0)).toLocaleString('en-IN')}`, note: `${prediction.daysRemaining} days left` },
-                { label: 'Daily Burn Rate',   value: `${sym}${Math.round(prediction.dailyBurnRate).toLocaleString('en-IN')}`, note: 'per day avg' },
-                { label: 'Projected Total',   value: `${sym}${Math.round(prediction.projectedMonthEnd).toLocaleString('en-IN')}`, note: 'by period end', bold: true },
-                { label: 'Projected Savings', value: totalIncome > 0 ? `${sym}${Math.round(Math.max(0, prediction.projectedSavings)).toLocaleString('en-IN')}` : '—', note: totalIncome > 0 ? `${Math.max(0, Math.round(prediction.projectedSavings / totalIncome * 100))}% of income` : 'add income' },
-                { label: 'Historical Avg',    value: prediction.previousAvgMonthly > 0 ? `${sym}${Math.round(prediction.previousAvgMonthly).toLocaleString('en-IN')}` : '—', note: 'past periods' },
-              ].map(item => (
-                <div key={item.label} style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.7)', borderRadius: 10, border: '1px solid rgba(0,0,0,0.06)' }}>
-                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-500)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{item.label}</div>
-                  <div style={{ fontSize: item.bold ? '1.0625rem' : '0.9375rem', fontWeight: 800, color: 'var(--text-800)', fontVariantNumeric: 'tabular-nums' }}>{item.value}</div>
-                  <div style={{ fontSize: '0.625rem', color: 'var(--text-400)', marginTop: 2 }}>{item.note}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* Progress bar: spent vs projected vs income */}
-            {totalIncome > 0 && (
-              <div style={{ marginTop: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                  <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-500)' }}>Budget Progress</span>
-                  <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-500)' }}>
-                    {Math.round((periodExpenses.reduce((s,e)=>s+e.amount,0) / totalIncome) * 100)}% of income used
-                  </span>
-                </div>
-                <div style={{ height: 8, background: 'var(--border-default)', borderRadius: 99, overflow: 'hidden', position: 'relative' }}>
-                  {/* Spent */}
-                  <div style={{
-                    position: 'absolute', left: 0, top: 0, height: '100%',
-                    width: `${Math.min(100, Math.round((periodExpenses.reduce((s,e)=>s+e.amount,0) / totalIncome) * 100))}%`,
-                    background: '#ef4444', borderRadius: 99, transition: 'width 0.5s ease',
-                  }} />
-                  {/* Projected overlay */}
-                  {prediction.daysRemaining > 0 && (
-                    <div style={{
-                      position: 'absolute', left: 0, top: 0, height: '100%',
-                      width: `${Math.min(100, Math.round((prediction.projectedMonthEnd / totalIncome) * 100))}%`,
-                      background: 'rgba(239,68,68,0.25)', borderRadius: 99,
-                    }} />
-                  )}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 3 }}>
-                  <span style={{ fontSize: '0.5625rem', color: 'var(--text-400)' }}>{sym}0</span>
-                  <span style={{ fontSize: '0.5625rem', color: 'var(--danger-text)', fontWeight: 700 }}>Projected: {Math.min(100, Math.round((prediction.projectedMonthEnd / totalIncome) * 100))}%</span>
-                  <span style={{ fontSize: '0.5625rem', color: 'var(--text-400)' }}>Income {sym}{Math.round(totalIncome).toLocaleString('en-IN')}</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Savings rate history */}
-          <div className="panel" style={{ marginTop: 16 }}>
-            <div style={{ padding: '14px 18px 12px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ShieldCheck size={14} style={{ color: 'var(--success-text)' }} />
-              <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-800)' }}>Savings Rate History</span>
-            </div>
-            <div style={{ padding: '16px 18px' }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', height: 80 }}>
-                {monthHistory.map((m, i) => {
-                  const isLatest = i === monthHistory.length - 1;
-                  const rate = m.income > 0 ? Math.max(0, m.savingsRate) : 0;
-                  const h = rate > 0 ? Math.max(6, Math.round((rate / 100) * 68)) : 4;
-                  const color = rate >= 20 ? 'var(--success-text)' : rate > 0 ? 'var(--warning-text)' : 'var(--text-300)';
-                  return (
-                    <div key={m.label} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <div
-                        title={`${m.label}: ${rate}% savings rate`}
-                        style={{ width: '70%', height: h, background: isLatest ? color : `${color}80`, borderRadius: '3px 3px 0 0', transition: 'height 0.4s ease', cursor: 'help', position: 'relative' }}
-                      />
-                      <div style={{ fontSize: '0.625rem', fontWeight: isLatest ? 700 : 400, color: isLatest ? 'var(--brand-text)' : 'var(--text-400)', whiteSpace: 'nowrap' }}>{m.label}</div>
-                      <div style={{ fontSize: '0.5625rem', fontWeight: 700, color }}>{rate}%</div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                <div style={{ flex: 1, height: 1, borderTop: '1px dashed var(--border-default)' }} />
-                <span style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--success-text)', whiteSpace: 'nowrap' }}>20% target</span>
-                <div style={{ flex: 1, height: 1, borderTop: '1px dashed var(--border-default)' }} />
-              </div>
-            </div>
-          </div>
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════
           TAB: BEHAVIOR
       ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'behavior' && (
-        <div>
+        <TabPanel tabId="behavior"><ErrorBoundary name="Behavior"><div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
 
             {/* Weekday vs Weekend */}
@@ -1112,7 +848,42 @@ export default function InsightsWorkspace() {
             </div>
 
           </div>
-        </div>
+          {/* City comparison */}
+          {cityComparison.cities.length > 0 && (
+            <div className="panel" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
+              <div
+                style={{ padding: '14px 18px 12px', background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+                onClick={() => setShowCityComp(v => !v)}
+              >
+                <span style={{ fontSize: '0.875rem' }}>📍</span>
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-800)' }}>City Spending Comparison</span>
+                <span style={{ marginLeft: 'auto', color: 'var(--text-400)' }}>{showCityComp ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}</span>
+              </div>
+              {showCityComp && cityComparison.cities.map(city => {
+                const d = cityComparison.perCity[city];
+                const pct = (periodExpenses.reduce((s, e) => s + e.amount, 0)) > 0 ?
+                  Math.round((d.total / periodExpenses.reduce((s, e) => s + e.amount, 0)) * 100) : 0;
+                return (
+                  <div key={city} style={{ padding: '12px 18px', borderBottom: '1px solid var(--bg-muted)', display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--brand-50)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>🏙️</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-800)' }}>{city}</div>
+                      <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)', marginTop: 1 }}>{d.txnCount} transactions · Top: {d.topCat}</div>
+                      <div style={{ marginTop: 5, height: 3, background: 'var(--bg-muted)', borderRadius: 99, overflow: 'hidden', width: '100%' }}>
+                        <div style={{ height: '100%', width: `${pct}%`, background: '#6366f1', borderRadius: 99 }} />
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--text-800)', fontVariantNumeric: 'tabular-nums' }}>{sym}{Math.round(d.total).toLocaleString('en-IN')}</div>
+                      <div style={{ fontSize: '0.6875rem', color: 'var(--text-400)' }}>{pct}% of total</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+        </div></ErrorBoundary></TabPanel>
       )}
 
       </>)}
@@ -1171,26 +942,20 @@ export default function InsightsWorkspace() {
       </div>
 
       {/* ── YEARLY TAB NAV ── */}
-      <div className="ws-tab-bar" style={{ marginBottom: 16 }}>
-        {([
-          { key: 'insights',  label: 'Yearly Insights', Icon: Zap },
-          { key: 'trends',    label: 'Monthly Breakdown', Icon: BarChart2 },
-        ] as { key: typeof activeTab; label: string; Icon: React.ElementType }[]).map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`ws-tab${activeTab === tab.key ? ' active' : ''}`}
-            style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-          >
-            <tab.Icon size={12} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel="Yearly insights sections"
+        style={{ marginBottom: 16 }}
+        active={yearlyTab}
+        onChange={id => setYearlyTab(id as typeof yearlyTab)}
+        tabs={[
+          { id: 'insights',  label: 'Yearly Insights', Icon: Zap },
+          { id: 'breakdown', label: 'Monthly Breakdown', Icon: BarChart2 },
+        ]}
+      />
 
       {/* ── TAB: YEARLY INSIGHTS ── */}
-      {activeTab === 'insights' && (
-        <div>
+      {yearlyTab === 'insights' && (
+        <TabPanel tabId="insights"><ErrorBoundary name="Yearly insights"><div>
           <div className="ai-insights-grid">
             {yearlyVisibleInsights.map(card => (
               <InsightCardFull key={card.id} card={card} onOpenModal={setModalCard} />
@@ -1205,12 +970,12 @@ export default function InsightsWorkspace() {
               {showAllInsights ? 'Show less' : `Show ${yearlyInsightCards.length - 4} more`}
             </button>
           )}
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       {/* ── TAB: MONTHLY BREAKDOWN (12-month chart + category table) ── */}
-      {activeTab === 'trends' && (
-        <div>
+      {yearlyTab === 'breakdown' && (
+        <TabPanel tabId="breakdown"><ErrorBoundary name="Monthly breakdown"><div>
           {/* 12-month bar chart */}
           <div className="panel" style={{ marginBottom: 16 }}>
             <div style={{ padding: '14px 18px 12px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1355,7 +1120,7 @@ export default function InsightsWorkspace() {
               )}
             </div>
           )}
-        </div>
+        </div></ErrorBoundary></TabPanel>
       )}
 
       </>)}
@@ -1366,7 +1131,11 @@ export default function InsightsWorkspace() {
       {/* ══════════════════════════════════════════════════════════════════════
           INSIGHT DETAIL MODAL
       ══════════════════════════════════════════════════════════════════════ */}
-      {modalCard && <InsightModal card={modalCard} onClose={() => setModalCard(null)} />}
+      {modalCard && (
+        <ErrorBoundary name="Insight detail">
+          <InsightModal card={modalCard} onClose={() => setModalCard(null)} />
+        </ErrorBoundary>
+      )}
 
     </div>
   );

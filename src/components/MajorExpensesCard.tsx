@@ -8,15 +8,20 @@ import { buildPositionSummary, fundingParts } from '@/lib/funding';
 import { formatCurrency, formatCurrencyShort } from '@/utils/currency';
 
 /**
- * Compact Overview card "Major Expenses from Existing Balance": available
- * balance, major-expense usage, coverage, and the three-concept position
- * summary — each named separately, never merged into one number.
+ * "Major Expenses from Existing Balance" summary: available balance,
+ * major-expense usage, coverage, and the three-concept position summary —
+ * each named separately, never merged into one number. `variant="embedded"`
+ * renders the content without card chrome for the PlanCard tabs.
  */
-export default function MajorExpensesCard({ onNavigate }: { onNavigate?: (workspace: string, subTab?: string) => void }) {
+export default function MajorExpensesCard({ onNavigate, variant = 'card' }: {
+  onNavigate?: (workspace: string, subTab?: string) => void;
+  variant?: 'card' | 'embedded';
+}) {
   const {
     currency, selectedMonth, selectedYear, expenses,
     getMonthlyBudget, getMonthlyIncome,
   } = useBudgetStore();
+  const embedded = variant === 'embedded';
   const regularAll = useRegularExpenses();
   const { availableNow, usageThisPeriod, coverage, overallBalance, hasBaseline } = useMajorExpenses();
 
@@ -25,13 +30,18 @@ export default function MajorExpensesCard({ onNavigate }: { onNavigate?: (worksp
   const hasActivity = expenses.some(e => fundingParts(e).balance > 0);
 
   if (!hasActivity) {
-    return (
-      <div className="ws-panel" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    const hint = (
+      <>
         <PiggyBank size={16} style={{ color: 'var(--amber-500)', flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 200, fontSize: '0.8125rem', color: 'var(--text-600)' }}>
           Paying for something big from your savings? Choose &apos;Existing balance&apos; when adding it.
         </span>
-      </div>
+      </>
+    );
+    return embedded ? (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>{hint}</span>
+    ) : (
+      <div className="ws-panel" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{hint}</div>
     );
   }
 
@@ -60,6 +70,43 @@ export default function MajorExpensesCard({ onNavigate }: { onNavigate?: (worksp
     </div>
   );
 
+  const viewLink = onNavigate && (
+    <button
+      onClick={() => onNavigate('planning', 'major')}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)', color: 'var(--brand-text)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+    >
+      View major expenses <ArrowRight size={11} />
+    </button>
+  );
+
+  const stats = (
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '4px 0 10px' }}>
+      {hasBaseline
+        ? stat('Available balance', formatCurrencyShort(availableNow ?? 0, currency))
+        : stat('Available balance', '—', 'set an opening balance')}
+      {stat('Major expenses', formatCurrencyShort(usageThisPeriod.total, currency), `${usageThisPeriod.count} txn${usageThisPeriod.count === 1 ? '' : 's'} this month`)}
+      {stat('Coverage', coverage.status === 'ok' ? `${coverage.months} mo` : 'Not enough data')}
+    </div>
+  );
+
+  const positionLines = lines.length > 0 && (
+    <div style={{ borderTop: '1px dashed var(--border-default)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {lines.map((l, i) => (
+        <p key={i} style={{ fontSize: '0.78rem', color: 'var(--text-600)', lineHeight: 1.45, margin: 0 }}>{l}</p>
+      ))}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div>
+        {stats}
+        {positionLines}
+        {viewLink && <div style={{ marginTop: 10 }}>{viewLink}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="ws-panel" style={{ marginBottom: 20 }}>
       <div className="ws-panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -67,31 +114,10 @@ export default function MajorExpensesCard({ onNavigate }: { onNavigate?: (worksp
           <PiggyBank size={14} style={{ color: 'var(--amber-500)' }} />
           Major Expenses from Existing Balance
         </span>
-        {onNavigate && (
-          <button
-            onClick={() => onNavigate('planning', 'major')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 'var(--r-sm)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)', color: 'var(--brand-text)', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-          >
-            View major expenses <ArrowRight size={11} />
-          </button>
-        )}
+        {viewLink}
       </div>
-
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '4px 0 10px' }}>
-        {hasBaseline
-          ? stat('Available balance', formatCurrencyShort(availableNow ?? 0, currency))
-          : stat('Available balance', '—', 'set an opening balance')}
-        {stat('Major expenses', formatCurrencyShort(usageThisPeriod.total, currency), `${usageThisPeriod.count} txn${usageThisPeriod.count === 1 ? '' : 's'} this month`)}
-        {stat('Coverage', coverage.status === 'ok' ? `${coverage.months} mo` : 'Not enough data')}
-      </div>
-
-      {lines.length > 0 && (
-        <div style={{ borderTop: '1px dashed var(--border-default)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {lines.map((l, i) => (
-            <p key={i} style={{ fontSize: '0.78rem', color: 'var(--text-600)', lineHeight: 1.45, margin: 0 }}>{l}</p>
-          ))}
-        </div>
-      )}
+      {stats}
+      {positionLines}
     </div>
   );
 }
