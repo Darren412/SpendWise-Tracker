@@ -13,9 +13,7 @@ import { budgetTrackedSpend } from '@/lib/trends';
 import { useRegularExpenses } from '@/hooks/useRegularExpenses';
 import { useFinancialHealth } from '@/hooks/useFinancialHealth';
 import BudgetAlertsBanner from '@/components/BudgetAlertsBanner';
-import GoalsSummaryCard from '@/components/GoalsSummaryCard';
-import PotentialSavingsCard from '@/components/PotentialSavingsCard';
-import MajorExpensesCard from '@/components/MajorExpensesCard';
+import PlanCard from '@/components/PlanCard';
 
 interface OverviewWorkspaceProps {
   onNavigate: (workspace: string) => void;
@@ -657,14 +655,8 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
         )}
       </div>
 
-      {/* ── Potential savings ── */}
-      <PotentialSavingsCard onNavigate={onNavigate} />
-
-      {/* ── Major expenses from existing balance ── */}
-      <MajorExpensesCard onNavigate={onNavigate} />
-
-      {/* ── Savings goals summary ── */}
-      <GoalsSummaryCard onNavigate={onNavigate} />
+      {/* ── Your plan: savings · goals · major expenses ── */}
+      <PlanCard onNavigate={onNavigate} />
 
       {/* ── Lower row ── */}
       <div className="ws-lower-grid stagger-fade" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>

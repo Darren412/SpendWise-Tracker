@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { FileSpreadsheet, Download, Calendar, MapPin, Tag, FileText, FileDown, Loader2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { FileSpreadsheet, FileText, FileDown, Loader2 } from 'lucide-react';
 import { useBudgetStore } from '@/store/budgetStore';
 import { formatCurrency } from '@/utils/currency';
 import { formatFinancialPeriodRange, getFinancialMonthRange, todayLocalISO } from '@/utils/financialCycle';
@@ -19,11 +19,14 @@ import { buildReportHTML } from '@/lib/export/pdfReport';
 import { downloadText } from '@/lib/export/download';
 import { printHTML } from '@/lib/export/print';
 import DateInput from '@/components/DateInput';
-import ExportModal from '@/components/ExportModal';
+import { exportToExcel, exportDatasetToExcel } from '@/utils/exportToExcel';
 import TaxSummaryPanel from '@/components/TaxSummaryPanel';
 
 type ReportType = 'transactions' | 'monthly' | 'category' | 'budget' | 'major' | 'tax';
 type ReportRange = 'period' | '3' | '6' | '12' | 'custom';
+
+// Report types that can be exported as an .xlsx workbook
+const EXCEL_TYPES: ReportType[] = ['transactions', 'monthly'];
 
 const REPORT_LABELS: Record<ReportType, string> = {
   transactions: 'Transactions', monthly: 'Monthly summary', category: 'Category spending',
@@ -47,14 +50,14 @@ export default function ReportsWorkspace() {
   } = useBudgetStore();
   const ledger = useBalanceLedger();
 
-  const [showExport, setShowExport] = useState(false);
+  const reportPanelRef = useRef<HTMLDivElement>(null);
 
   // ── Reports & Exports card ────────────────────────────────────────────────
   const [reportType, setReportType] = useState<ReportType>('transactions');
   const [range, setRange]           = useState<ReportRange>('period');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo]     = useState('');
-  const [format, setFormat]         = useState<'csv' | 'pdf'>('csv');
+  const [format, setFormat]         = useState<'csv' | 'pdf' | 'excel'>('csv');
   const [generating, setGenerating] = useState(false);
   const [reportError, setReportError] = useState('');
 
@@ -149,7 +152,17 @@ export default function ReportsWorkspace() {
     try {
       const { dataset, title, rangeText } = buildDataset();
       const extra = (dataset as BudgetReportDataset).categorySection;
-      if (format === 'csv') {
+      if (format === 'excel') {
+        if (reportType === 'monthly') {
+          exportDatasetToExcel(dataset, `${title} — ${rangeText}`, `spendwise-${reportType}-${range === 'custom' ? 'custom' : range}`);
+        } else {
+          const b = rangeBounds() ?? { from: '', to: '' };
+          const scoped = rangeRows();
+          const fe = scoped.filter((r): r is Extract<TxnRow, { _type: 'expense' }> => r._type === 'expense');
+          const fi = scoped.filter((r): r is Extract<TxnRow, { _type: 'income' }> => r._type === 'income');
+          exportToExcel(fe, fi, categories, { scope: 'range', from: b.from, to: b.to, label: `${title} — ${rangeText}` }, currency);
+        }
+      } else if (format === 'csv') {
         let csv = toCSV(dataset.columns, dataset.rows, dataset.totals);
         if (extra) csv += toCSV(extra.columns, extra.rows).slice(1); // strip second BOM
         downloadText(csv,
@@ -180,41 +193,6 @@ export default function ReportsWorkspace() {
     }
   };
 
-  const exportCards = [
-    {
-      icon: <FileSpreadsheet size={22} />,
-      iconBg: 'var(--green-50)',
-      iconColor: 'var(--green-600)',
-      label: 'Full Export',
-      sub: 'All transactions to Excel',
-      action: () => setShowExport(true),
-    },
-    {
-      icon: <Calendar size={22} />,
-      iconBg: 'var(--blue-50)',
-      iconColor: 'var(--blue-600)',
-      label: 'Cycle Report',
-      sub: 'Current financial period',
-      action: () => setShowExport(true),
-    },
-    {
-      icon: <MapPin size={22} />,
-      iconBg: 'var(--purple-50)',
-      iconColor: 'var(--purple-600)',
-      label: 'Location Report',
-      sub: 'By city breakdown',
-      action: () => setShowExport(true),
-    },
-    {
-      icon: <Tag size={22} />,
-      iconBg: 'var(--amber-50)',
-      iconColor: 'var(--amber-600)',
-      label: 'Category Report',
-      sub: 'Spend by category',
-      action: () => setShowExport(true),
-    },
-  ];
-
   return (
     <div style={{ maxWidth: 1400 }}>
 
@@ -233,13 +211,22 @@ export default function ReportsWorkspace() {
           </h1>
           <p className="ws-subtitle">Data exports · Tax summary · Historical analytics</p>
         </div>
-        <button onClick={() => setShowExport(true)} className="ws-cta-btn" style={{ background: 'var(--green-600)', color: '#fff', borderColor: 'var(--green-700)', boxShadow: 'var(--shadow-green)' }}>
-          <Download size={13} /> Export to Excel
+        <button
+          onClick={() => {
+            setReportType('transactions');
+            setFormat('excel');
+            reportPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            reportPanelRef.current?.focus();
+          }}
+          className="ws-cta-btn"
+          style={{ background: 'var(--green-600)', color: '#fff', borderColor: 'var(--green-700)', boxShadow: 'var(--shadow-green)' }}
+        >
+          <FileSpreadsheet size={13} /> Export to Excel
         </button>
       </div>
 
       {/* ── Reports & Exports ── */}
-      <div className="panel" style={{ padding: '18px 22px', marginBottom: 24 }}>
+      <div ref={reportPanelRef} tabIndex={-1} className="panel" style={{ padding: '18px 22px', marginBottom: 24, outline: 'none' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
           <FileDown size={14} style={{ color: 'var(--brand-600)' }} />
           <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-400)', textTransform: 'uppercase', letterSpacing: '0.09em' }}>
@@ -249,7 +236,11 @@ export default function ReportsWorkspace() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, alignItems: 'end' }}>
           <div>
             <label style={labelStyle}>Report</label>
-            <select aria-label="Report type" value={reportType} onChange={e => setReportType(e.target.value as ReportType)} style={selectStyle}>
+            <select aria-label="Report type" value={reportType} onChange={e => {
+              const t = e.target.value as ReportType;
+              setReportType(t);
+              if (!EXCEL_TYPES.includes(t) && format === 'excel') setFormat('csv');
+            }} style={selectStyle}>
               {(Object.keys(REPORT_LABELS) as ReportType[]).map(t => (
                 <option key={t} value={t}>{REPORT_LABELS[t]}</option>
               ))}
@@ -276,22 +267,28 @@ export default function ReportsWorkspace() {
           <div>
             <label style={labelStyle}>Format</label>
             <div style={{ display: 'flex', gap: 4 }}>
-              {(['csv', 'pdf'] as const).map(f => (
-                <button
-                  key={f}
-                  onClick={() => setFormat(f)}
-                  aria-pressed={format === f}
-                  style={{
-                    flex: 1, padding: '8px 0', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontFamily: 'inherit',
-                    fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase',
-                    background: format === f ? 'var(--brand-600)' : 'var(--bg-surface)',
-                    color: format === f ? '#fff' : 'var(--text-500)',
-                    border: format === f ? '1px solid var(--brand-600)' : '1px solid var(--border-default)',
-                  }}
-                >
-                  {f === 'csv' ? 'CSV' : 'PDF'}
-                </button>
-              ))}
+              {(['csv', 'pdf', 'excel'] as const).map(f => {
+                const disabled = f === 'excel' && !EXCEL_TYPES.includes(reportType);
+                return (
+                  <button
+                    key={f}
+                    onClick={() => !disabled && setFormat(f)}
+                    disabled={disabled}
+                    aria-pressed={format === f}
+                    title={disabled ? 'Excel is available for the Transactions and Monthly summary reports' : undefined}
+                    style={{
+                      flex: 1, padding: '8px 0', borderRadius: 'var(--r-sm)', cursor: disabled ? 'default' : 'pointer', fontFamily: 'inherit',
+                      fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase',
+                      background: format === f ? 'var(--brand-600)' : 'var(--bg-surface)',
+                      color: format === f ? '#fff' : disabled ? 'var(--text-300)' : 'var(--text-500)',
+                      border: format === f ? '1px solid var(--brand-600)' : '1px solid var(--border-default)',
+                      opacity: disabled ? 0.6 : 1,
+                    }}
+                  >
+                    {f === 'csv' ? 'CSV' : f === 'pdf' ? 'PDF' : 'XLSX'}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div>
@@ -322,72 +319,9 @@ export default function ReportsWorkspace() {
         )}
       </div>
 
-      {/* ── Export cards ── */}
-      <div
-        className="stagger-fade"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 12,
-          marginBottom: 24,
-        }}
-      >
-        {exportCards.map(card => (
-          <button
-            key={card.label}
-            onClick={card.action}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              padding: '16px 20px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-              borderRadius: 'var(--r-xl)',
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'box-shadow 0.2s, transform 0.15s, border-color 0.2s',
-              fontFamily: 'inherit',
-              boxShadow: 'var(--shadow-xs)',
-            }}
-            onMouseEnter={e => {
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = 'var(--shadow-md)';
-              (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-strong)';
-            }}
-            onMouseLeave={e => {
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = 'var(--shadow-xs)';
-              (e.currentTarget as HTMLButtonElement).style.transform = 'none';
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-default)';
-            }}
-          >
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 'var(--r-lg)',
-                background: card.iconBg,
-                color: card.iconColor,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {card.icon}
-            </div>
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-900)', marginBottom: 2 }}>{card.label}</div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-400)' }}>{card.sub}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-
       {/* ── Tax summary (deductible / non-deductible per tax year) ── */}
       <TaxSummaryPanel />
 
-      <ExportModal isOpen={showExport} onClose={() => setShowExport(false)} />
     </div>
   );
 }

@@ -6,12 +6,11 @@ import { useAuth } from '@/components/AuthProvider';
 import { useTheme } from '@/hooks/useTheme';
 import { currencies, formatCurrency } from '@/utils/currency';
 import { formatFinancialPeriodRange, ordinalSuffix, periodKey, startDayFor } from '@/utils/financialCycle';
-import CategoryFilterBar from '@/components/CategoryFilterBar';
 import CategoryOrderList from '@/components/CategoryOrderList';
 import FinancialCycleSettings from '@/components/FinancialCycleSettings';
 import OpeningBalanceModal from '@/components/balance/OpeningBalanceModal';
 import type { ThemePreference } from '@/lib/theme';
-import { Settings, User, DollarSign, Calendar, MapPin, Tag, ListOrdered, LogOut, PiggyBank, Sun, Moon, Monitor, Wallet } from 'lucide-react';
+import { Settings, User, DollarSign, Calendar, ListOrdered, LogOut, PiggyBank, Sun, Moon, Monitor, Wallet } from 'lucide-react';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
   { value: 'light',  label: 'Light',  Icon: Sun },
@@ -24,8 +23,6 @@ export default function SettingsWorkspace() {
     currency, setCurrency,
     cycleSchedule,
     selectedMonth, selectedYear,
-    selectedCity, setSelectedCity,
-    setExcludedCategoryIds,
     savingsTarget, setSavingsTarget,
     openingBalance,
   } = useBudgetStore();
@@ -33,7 +30,6 @@ export default function SettingsWorkspace() {
   const { user, signOut } = useAuth();
   const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 
-  const isDarren   = user?.email === 'darren412@gmail.com';
   const periodRange = formatFinancialPeriodRange(selectedMonth, selectedYear, cycleSchedule);
   const selectedDay = startDayFor(cycleSchedule, periodKey(selectedMonth, selectedYear));
 
@@ -238,55 +234,6 @@ export default function SettingsWorkspace() {
           </div>
         </div>
 
-        {/* ── Savings Target ── */}
-        <div className="settings-card">
-          <div className="settings-card-title">
-            <div style={{
-              width: 28, height: 28, borderRadius: 'var(--r-sm)',
-              background: 'var(--green-50)', border: '1px solid var(--green-100)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <PiggyBank size={14} style={{ color: 'var(--green-600)' }} />
-            </div>
-            Savings Target
-          </div>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-400)', marginBottom: 12 }}>
-            Percentage of income you aim to save each month
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={savingsTarget}
-              onChange={e => setSavingsTarget(parseInt(e.target.value, 10))}
-              style={{ flex: 1, accentColor: 'var(--green-500)' }}
-            />
-            <span style={{
-              minWidth: 48,
-              textAlign: 'center',
-              fontSize: '1.1rem',
-              fontWeight: 800,
-              color: 'var(--green-600)',
-              fontVariantNumeric: 'tabular-nums',
-            }}>
-              {savingsTarget}%
-            </span>
-          </div>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginTop: 8,
-            fontSize: '0.7rem',
-            color: 'var(--text-400)',
-          }}>
-            <span>0%</span>
-            <span>50%</span>
-            <span>100%</span>
-          </div>
-        </div>
-
         {/* ── Financial Cycle ── */}
         <div className="settings-card" style={{ gridColumn: 'span 2' }}>
           <div className="settings-card-title">
@@ -356,6 +303,55 @@ export default function SettingsWorkspace() {
           </button>
         </div>
 
+        {/* ── Savings Target ── */}
+        <div className="settings-card">
+          <div className="settings-card-title">
+            <div style={{
+              width: 28, height: 28, borderRadius: 'var(--r-sm)',
+              background: 'var(--green-50)', border: '1px solid var(--green-100)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <PiggyBank size={14} style={{ color: 'var(--green-600)' }} />
+            </div>
+            Target savings rate
+          </div>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-400)', marginBottom: 12 }}>
+            Percentage of income you aim to save each month
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={savingsTarget}
+              onChange={e => setSavingsTarget(parseInt(e.target.value, 10))}
+              style={{ flex: 1, accentColor: 'var(--green-500)' }}
+            />
+            <span style={{
+              minWidth: 48,
+              textAlign: 'center',
+              fontSize: '1.1rem',
+              fontWeight: 800,
+              color: 'var(--green-600)',
+              fontVariantNumeric: 'tabular-nums',
+            }}>
+              {savingsTarget}%
+            </span>
+          </div>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            marginTop: 8,
+            fontSize: '0.7rem',
+            color: 'var(--text-400)',
+          }}>
+            <span>0%</span>
+            <span>50%</span>
+            <span>100%</span>
+          </div>
+        </div>
+
         {/* ── Categories (order + tax defaults) ── */}
         <div className="settings-card" style={{ gridColumn: 'span 2' }}>
           <div className="settings-card-title">
@@ -372,83 +368,6 @@ export default function SettingsWorkspace() {
             Reorder categories and set per-category tax defaults
           </p>
           <CategoryOrderList />
-        </div>
-
-        {/* ── Location Filter (Darren only) ── */}
-        {isDarren && (
-          <div className="settings-card">
-            <div className="settings-card-title">
-              <div style={{
-                width: 28, height: 28, borderRadius: 'var(--r-sm)',
-                background: 'var(--purple-50)', border: '1px solid var(--purple-200)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <MapPin size={14} style={{ color: 'var(--purple-600)' }} />
-              </div>
-              Location Filter
-            </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-400)', marginBottom: 12 }}>Filter transactions by city</p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              {['Bangalore', 'Mangalore', 'Both'].map(c => (
-                <button
-                  key={c}
-                  onClick={() => setSelectedCity(c)}
-                  style={{
-                    flex: 1,
-                    padding: '10px 0',
-                    borderRadius: 'var(--r-md)',
-                    border: c === selectedCity ? '1.5px solid var(--brand-300)' : '1px solid var(--border-default)',
-                    cursor: 'pointer',
-                    background: c === selectedCity ? 'var(--brand-600)' : 'var(--bg-subtle)',
-                    color: c === selectedCity ? '#fff' : 'var(--text-700)',
-                    fontWeight: c === selectedCity ? 700 : 500,
-                    fontSize: '0.8125rem',
-                    fontFamily: 'inherit',
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ── Category Filter ── */}
-        <div className="settings-card">
-          <div className="settings-card-title">
-            <div style={{
-              width: 28, height: 28, borderRadius: 'var(--r-sm)',
-              background: 'var(--cyan-50)', border: '1px solid var(--cyan-200)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Tag size={14} style={{ color: 'var(--cyan-500)' }} />
-            </div>
-            Category Filter
-          </div>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-400)', marginBottom: 12 }}>Filter which categories appear in analytics</p>
-          <CategoryFilterBar />
-          <button
-            onClick={() => setExcludedCategoryIds([])}
-            style={{
-              marginTop: 10,
-              width: '100%',
-              padding: '9px 0',
-              borderRadius: 'var(--r-md)',
-              border: '1px solid var(--border-default)',
-              background: 'var(--bg-subtle)',
-              color: 'var(--text-700)',
-              fontSize: '0.8125rem',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontWeight: 500,
-              transition: 'background 0.15s',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-muted)')}
-            onMouseLeave={e => (e.currentTarget.style.background = 'var(--bg-subtle)')}
-          >
-            Reset all filters
-          </button>
         </div>
 
       </div>
