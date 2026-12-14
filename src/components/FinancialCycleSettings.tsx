@@ -238,7 +238,9 @@ export default function FinancialCycleSettings() {
                   ? (schedule[1]?.from ? `Before ${keyLabel(schedule[1].from!)}` : 'All months')
                   : `From ${keyLabel(rule.from!)}`;
                 const isEditing = editingFrom !== undefined && editingFrom === rule.from;
-                const isRemoving = removingKey === rule.from;
+                // Base rule (from === null) can never be removed — and removingKey's
+                // idle value is also null, so guard against a null === null match.
+                const isRemoving = rule.from !== null && removingKey === rule.from;
                 return (
                   <div key={rule.from ?? '__base'} className="rounded-xl p-3" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border-default)' }}>
                     <div className="flex items-center gap-2 flex-wrap">
