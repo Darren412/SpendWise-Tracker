@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  LayoutDashboard, ArrowUpDown, LineChart, Target,
+  LayoutDashboard, ArrowUpDown, Target,
   BarChart2, Sparkles, FileBarChart, Settings,
   MoreHorizontal, LogOut, X,
 } from 'lucide-react';
@@ -11,12 +11,11 @@ import { useAuth } from '@/components/AuthProvider';
 const TABS = [
   { id: 'overview',     label: 'Overview',     Icon: LayoutDashboard },
   { id: 'transactions', label: 'Transactions', Icon: ArrowUpDown },
-  { id: 'trends',       label: 'Trends',       Icon: LineChart },
+  { id: 'analysis',     label: 'Analysis',     Icon: BarChart2 },
   { id: 'planning',     label: 'Planning',     Icon: Target },
 ];
 
 const MORE_ITEMS = [
-  { id: 'analytics',    label: 'Analytics',    Icon: BarChart2 },
   { id: 'insights',     label: 'AI Insights',  Icon: Sparkles },
   { id: 'reports',      label: 'Reports',      Icon: FileBarChart },
   { id: 'settings',     label: 'Settings',     Icon: Settings },

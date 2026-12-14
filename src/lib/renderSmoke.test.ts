@@ -87,8 +87,7 @@ async function loadMods() {
   const [
     { default: OverviewWorkspace },
     { default: TransactionsWorkspace },
-    { default: AnalyticsWorkspace },
-    { default: TrendsWorkspace },
+    { default: AnalysisWorkspace },
     { default: InsightsWorkspace },
     { default: PlanningWorkspace },
     { default: ReportsWorkspace },
@@ -99,8 +98,7 @@ async function loadMods() {
   ] = await Promise.all([
     import('@/workspaces/OverviewWorkspace'),
     import('@/workspaces/TransactionsWorkspace'),
-    import('@/workspaces/AnalyticsWorkspace'),
-    import('@/workspaces/TrendsWorkspace'),
+    import('@/workspaces/AnalysisWorkspace'),
     import('@/workspaces/InsightsWorkspace'),
     import('@/workspaces/PlanningWorkspace'),
     import('@/workspaces/ReportsWorkspace'),
@@ -109,18 +107,21 @@ async function loadMods() {
     import('@/components/TopToolbar'),
     import('@/components/YearlySummary'),
   ]);
-  return { OverviewWorkspace, TransactionsWorkspace, AnalyticsWorkspace, TrendsWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary };
+  return { OverviewWorkspace, TransactionsWorkspace, AnalysisWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary };
 }
 
 function renderAll() {
-  const { OverviewWorkspace, TransactionsWorkspace, AnalyticsWorkspace, TrendsWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary } = mods;
+  const { OverviewWorkspace, TransactionsWorkspace, AnalysisWorkspace, InsightsWorkspace, PlanningWorkspace, ReportsWorkspace, SettingsWorkspace, FinancialCycleSettings, TopToolbar, YearlySummary } = mods;
   const noop = () => {};
   const cases: [string, ReturnType<typeof createElement>][] = [
     ['Overview', createElement(OverviewWorkspace, { onNavigate: noop })],
     ['Transactions', createElement(TransactionsWorkspace, { onAddExpense: noop, onAddIncome: noop })],
     ['Transactions funding=balance deep-link', createElement(TransactionsWorkspace, { onAddExpense: noop, onAddIncome: noop, initialFunding: 'balance' })],
-    ['Analytics', createElement(AnalyticsWorkspace)],
-    ['Trends', createElement(TrendsWorkspace)],
+    ['Analysis/this-month', createElement(AnalysisWorkspace, { initialTab: 'this-month' })],
+    ['Analysis/trends', createElement(AnalysisWorkspace, { initialTab: 'trends' })],
+    ['Analysis/yearly', createElement(AnalysisWorkspace, { initialTab: 'yearly' })],
+    ['Analysis/compare', createElement(AnalysisWorkspace, { initialTab: 'compare' })],
+    ['Analysis/forecast', createElement(AnalysisWorkspace, { initialTab: 'forecast' })],
     ['Insights', createElement(InsightsWorkspace)],
     ['Planning/save', createElement(PlanningWorkspace, { initialTab: 'save' })],
     ['Planning/major', createElement(PlanningWorkspace, { initialTab: 'major' })],

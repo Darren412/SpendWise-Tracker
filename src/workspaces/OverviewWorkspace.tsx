@@ -310,8 +310,8 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => onNavigate('analytics')} className="ws-cta-btn">
-            View Analytics <ArrowRight size={12} />
+          <button onClick={() => onNavigate('analysis')} className="ws-cta-btn">
+            View Analysis <ArrowRight size={12} />
           </button>
           <button onClick={() => onNavigate('transactions')} className="ws-cta-btn">
             Transactions <ArrowRight size={12} />
@@ -827,7 +827,7 @@ export default function OverviewWorkspace({ onNavigate }: OverviewWorkspaceProps
             <span style={{ fontSize: '0.8rem' }}>📊</span>
             <span>Top Spending Categories</span>
             <button
-              onClick={() => onNavigate('analytics')}
+              onClick={() => onNavigate('analysis')}
               style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--brand-600)', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3 }}
             >
               Full view <ArrowRight size={10} />
