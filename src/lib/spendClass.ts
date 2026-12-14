@@ -36,7 +36,7 @@ const DISCRETIONARY_KW = [
 /** Auto classification: built-in ids first, then keyword match, else flexible. */
 export function defaultSpendClass(cat: Pick<Category, 'id' | 'name'>): SpendClass {
   if (ID_DEFAULTS[cat.id]) return ID_DEFAULTS[cat.id];
-  const name = cat.name.toLowerCase();
+  const name = (cat.name ?? '').toLowerCase();
   if (ESSENTIAL_KW.some(k => name.includes(k))) return 'essential';
   if (FLEXIBLE_KW.some(k => name.includes(k))) return 'flexible';
   if (DISCRETIONARY_KW.some(k => name.includes(k))) return 'discretionary';

@@ -230,7 +230,7 @@ export default function YearlySummary() {
     // ── Income sources ────────────────────────────────────────────────────
     const sourceAcc = new Map<string, { name: string; total: number; count: number }>();
     yearIncome.forEach((i) => {
-      const trimmed = i.source.trim();
+      const trimmed = (i.source ?? '').trim();
       const key = (trimmed || 'other').toLowerCase();
       const s = sourceAcc.get(key);
       if (s) {

@@ -1239,7 +1239,7 @@ export const useBudgetStore = create<BudgetStore & { networkError: boolean }>((s
       type,
       amount: txn.amount,
       category: txn.category ?? '',
-      description: type === 'expense' ? (txn as Expense).description : (txn as Income).source,
+      description: type === 'expense' ? (txn as Expense).description : ((txn as Income).source ?? ''),
       city: type === 'expense' ? (txn as Expense).city : undefined,
       frequency,
       startDate: txn.date,

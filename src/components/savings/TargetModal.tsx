@@ -16,7 +16,7 @@ const inputStyle: React.CSSProperties = {
 /** "Set savings target" modal — mirrors the target into categoryBudgets via setSpendingTarget. */
 export default function TargetModal({ opp, onClose }: { opp: Opportunity; onClose: () => void }) {
   const { currency, setSpendingTarget, categoryBudgets, spendingTargets } = useBudgetStore();
-  const catId = opp.catId!;
+  const catId = opp.catId ?? '';
   const existing = spendingTargets[catId]?.target ?? categoryBudgets[catId] ?? 0;
 
   const [targetStr, setTargetStr] = useState(String(Math.round(opp.suggestedTarget)));

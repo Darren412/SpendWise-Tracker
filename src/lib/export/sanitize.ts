@@ -4,6 +4,7 @@
  * so Excel/Sheets treats them as text. Apply ONLY to user-entered strings —
  * never to numbers, dates, or generated headers.
  */
-export function safeCell(v: string): string {
-  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+export function safeCell(v: string | undefined | null): string {
+  const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
 }

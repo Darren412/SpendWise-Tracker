@@ -129,8 +129,8 @@ function round10(n: number): number { return Math.round(n / 10) * 10; }
 function clamp(n: number, lo: number, hi: number) { return Math.min(hi, Math.max(lo, n)); }
 
 /** normalise a description for subscription-like matching */
-function normDesc(s: string): string {
-  return s.toLowerCase().trim().replace(/\d+/g, '');
+function normDesc(s: string | undefined): string {
+  return (s ?? '').toLowerCase().trim().replace(/\d+/g, '');
 }
 
 /** consecutive financial periods ending at (month, year), newest-first param → returns oldest→newest */

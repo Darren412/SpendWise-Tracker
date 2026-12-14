@@ -339,7 +339,7 @@ export default function SavingsTab() {
               opp={o}
               currency={currency}
               onDetails={() => setDetailsOpp(o)}
-              onTarget={() => setTargetOpp(o)}
+              onTarget={o.catId ? () => setTargetOpp(o) : undefined}
               onDismiss={() => dismissOpportunity(dismissKey(o))}
               onMute={o.catId ? () => muteOpportunityCategory(o.catId!) : undefined}
             />
